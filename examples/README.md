@@ -24,7 +24,7 @@ pnpm run cli -- export-mp3 examples/twinkle.jpu -o twinkle.mp3
 | `epic-begin.jpu` | Original epic instrumental with horn, strings, repeating four-bar harmony, and a steady backbeat in A minor |
 | `epic-end.jpu` | Reflective variation with oboe, harp arpeggios, and a half-time drum groove |
 | `twinkle.jpu` | Compact notation, dashes, and a traditional melody header |
-| `ode-to-joy.jpu` | Key signature, dotted/slashed rhythm, and multi-line score |
+| `ode-to-joy.jpu` | Two-voice score in F major with Chinese lyrics, slurs, ties, and a repeat |
 | `6-8-example.jpu` | 6/8 example with 16th notes side by side |
 | `drums.jpu` | Drum-note syntax and short durations |
 | `jingle-bells.jpu` | Song example with dotted/slashed rhythms |
