@@ -12,6 +12,7 @@ import burningField from "../../examples/burning-field.jpu?raw";
 import blockyHeroes from "../../examples/blocky-heroes.jpu?raw";
 import shining from "../../examples/shining-from-the-underground.jpu?raw";
 import theSameSong from "../../examples/the-same-song.jpu?raw";
+import singingAndSmiling from "../../examples/singing-and-smiling.jpu?raw";
 import lakeBaikal from "../../examples/lake-baikal.jpu?raw";
 import burningDreams from "../../examples/burning-dreams.jpu?raw";
 import endlessFlow from "../../examples/endless-flow.jpu?raw";
@@ -36,6 +37,7 @@ export const examples = [
   blockyHeroes,
   shining,
   theSameSong,
+  singingAndSmiling,
   lakeBaikal,
   burningDreams,
   endlessFlow,
