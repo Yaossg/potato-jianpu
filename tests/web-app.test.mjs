@@ -15,6 +15,37 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 });
 
+const previewSource = await readFile(new URL("../src/web/PreviewPanel.tsx", import.meta.url), "utf8");
+const previewModule = {};
+vm.runInNewContext(ts.transpileModule(previewSource, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText, {
+  exports: previewModule,
+  require: path => path === "react" ? { useMemo: fn => fn() } : require(path),
+});
+
+function mountPreview(props) {
+  const score = findElement(node => node.props?.className === "score-svg", previewModule.PreviewPanel(props));
+  const active = new Set();
+  const writes = [];
+  const notes = Array.from(score.props.dangerouslySetInnerHTML.__html.matchAll(/data-note-index="(\d+)"/g), ([, id]) => ({
+    dataset: { noteIndex: id },
+    classList: {
+      add(name) { assert.equal(name, "active"); writes.push("+" + id); active.add(id); },
+      remove(name) { assert.equal(name, "active"); writes.push("-" + id); active.delete(id); },
+    },
+  }));
+  let scans = 0;
+  score.props.ref({
+    querySelectorAll(selector) {
+      assert.equal(selector, "[data-note-index]");
+      scans++;
+      return notes;
+    },
+  });
+  return { active, writes, scans: () => scans, detach: () => score.props.ref(null) };
+}
+
 function findElement(type, node) {
   if (Array.isArray(node)) return node.map(child => findElement(type, child)).find(Boolean);
   if (!node || typeof node !== "object") return undefined;
@@ -27,6 +58,7 @@ function app(score = "1 2 3 4", preferences = {}) {
   const slots = [];
   let cursor = 0;
   let tree;
+  const playback = {};
   const downloads = [];
   const audioOptions = [];
   const videoOptions = [];
@@ -55,7 +87,10 @@ function app(score = "1 2 3 4", preferences = {}) {
     "../index.js": shared,
     "../renderer/index.js": renderer,
     "./audio.js": { PreviewAudioPlayer: class {
-      async play(_arrangement, _onEnded, onNotes) { onNotes?.([0]); }
+      async play(_arrangement, onEnded, onNotes) {
+        Object.assign(playback, { onEnded, onNotes });
+        onNotes?.([0]);
+      }
       stop() {}
     } },
     "./audio-status.js": { audioLoadMessage: () => "" },
@@ -88,6 +123,7 @@ function app(score = "1 2 3 4", preferences = {}) {
   for (const name of ["ExamplesPanel", "PreviewPanel", "SettingsPanel", "SourceEditor", "Toolbar"]) {
     imports[`./${name}.js`] = { [name]: name };
   }
+  imports["./PreviewPanel.js"].PreviewHighlights = previewModule.PreviewHighlights;
   vm.runInNewContext(outputText, {
     exports, AbortController, navigator: { language: "en" },
     window: { localStorage, alert: text => alerts.push(text) },
@@ -110,7 +146,7 @@ function app(score = "1 2 3 4", preferences = {}) {
       render();
       assert.deepEqual(alerts, []);
     },
-    downloads, audioOptions, videoOptions, storage,
+    downloads, audioOptions, videoOptions, storage, playback,
   };
 }
 
@@ -286,12 +322,45 @@ test("header and UI page options reach preview and exports with OR semantics", a
   }
 });
 
+test("playback updates only changed note wrappers and restores highlights after relayout", async () => {
+  const ui = app("T1: 1 2 3 4\nT2: 5 6 7 1'");
+  const original = ui.props("PreviewPanel");
+  const first = mountPreview(original);
+  assert.equal(first.scans(), 0);
+  await ui.event("Toolbar", "onPlay");
+  assert.equal(ui.props("PreviewPanel").svg, original.svg);
+  ui.playback.onNotes([0, 4]);
+  ui.playback.onNotes([1, 4, 4]);
+  ui.playback.onNotes([1, 4]);
+  assert.deepEqual(first.writes, ["+0", "+4", "-0", "+1"]);
+  assert.equal(first.scans(), 1);
+
+  await ui.event("SettingsPanel", "onPaginateChange", true);
+  assert.notEqual(ui.props("PreviewPanel").svg, original.svg);
+  first.detach();
+  const second = mountPreview(ui.props("PreviewPanel"));
+  assert.deepEqual([...second.active], ["1", "4"]);
+  ui.playback.onNotes([0]);
+  assert.deepEqual([...second.active], ["0"]);
+  assert.equal(first.writes.length, 4);
+  ui.playback.onEnded();
+  assert.equal(second.active.size, 0);
+  await ui.event("Toolbar", "onPlay");
+  await ui.event("Toolbar", "onStop");
+  assert.equal(second.active.size, 0);
+  await ui.event("Toolbar", "onPlay");
+  await ui.event("SourceEditor", "onSourceChange", "invalid");
+  assert.equal(second.active.size, 0);
+  assert.equal(second.scans(), 1);
+});
+
 test("visual exports omit playback highlighting for combined and split pages", async () => {
   for (const split of [false, true]) {
     const ui = app("paginate: true\n===\n1 2 3 4");
     await ui.event("SettingsPanel", "onSplitPagesChange", split);
+    const preview = mountPreview(ui.props("PreviewPanel"));
     await ui.event("Toolbar", "onPlay");
-    assert.match(ui.props("PreviewPanel").svg, /class="note-item active"/);
+    assert.deepEqual([...preview.active], ["0"]);
     for (const format of ["Svg", "Png", "Pdf"]) await ui.event("Toolbar", `onExport${format}`);
     assert.equal(ui.downloads.length, 3);
     for (const svg of ui.downloads) assert.doesNotMatch(svg, /class="note-item active"/);

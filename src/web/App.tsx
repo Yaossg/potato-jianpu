@@ -21,7 +21,7 @@ import { DEFAULT_PNG_SCALE, downloadBlob, downloadBytes, pngPixelDimensions, svg
 import { ExamplesPanel } from "./ExamplesPanel.js";
 import { exportFilename, splitPageExportFilename } from "./export-filename.js";
 import { isLanguage, pageWidthModeLabels, translate } from "./i18n.js";
-import { PreviewPanel } from "./PreviewPanel.js";
+import { PreviewHighlights, PreviewPanel } from "./PreviewPanel.js";
 import { SettingsPanel } from "./SettingsPanel.js";
 import { SourceEditor } from "./SourceEditor.js";
 import { embedSvgDownloadFonts } from "./svg-fonts.js";
@@ -177,7 +177,7 @@ export function App() {
   const [exportLoadStatus, setExportLoadStatus] = useState<AudioLoadStatus | null>(null);
   const audioLoadStatus = exportLoadStatus ?? playbackLoadStatus;
   const [isPlaying, setIsPlaying] = useState(false);
-  const [activeNoteIndices, setActiveNoteIndices] = useState<number[]>([]);
+  const [highlights] = useState(() => new PreviewHighlights());
   const [pageWidthMode, setPageWidthMode] = useState<PageWidthMode>("panel");
   const [paperPreset, setPaperPreset] = useState<PaperSelection>("custom");
   const [pageOrientation, setPageOrientation] = useState<PageOrientation>("portrait");
@@ -268,15 +268,9 @@ export function App() {
   const pageHeightWarningMessages = scoreLayoutWarnings
     .filter((warning) => warning.kind === "overheight-group" || warning.kind === "small-usable-page-height" || warning.kind === "excessive-page-count")
     .map(formatScoreLayoutWarning);
-  const exportSvgText = useMemo(
+  const svg = useMemo(
     () => previewParsed?.ok ? renderSvg(previewParsed.value, renderOptions) : null,
     [previewParsed, renderOptions],
-  );
-  const svg = useMemo(
-    () => previewParsed?.ok && parsed.ok && activeNoteIndices.length > 0
-      ? renderSvg(previewParsed.value, { ...renderOptions, activeNoteIndices })
-      : exportSvgText,
-    [previewParsed, parsed.ok, activeNoteIndices, renderOptions, exportSvgText],
   );
   const svgPages = useMemo(
     () => previewParsed?.ok ? renderSvgPages(previewParsed.value, renderOptions) : null,
@@ -433,7 +427,7 @@ export function App() {
   }
 
   async function exportSvg() {
-    if (!parsed.ok || !exportSvgText) {
+    if (!parsed.ok || !svg) {
       return;
     }
     try {
@@ -443,14 +437,14 @@ export function App() {
         }
         return;
       }
-      downloadBytes(await embedSvgDownloadFonts(exportSvgText), exportFilename(parsed.value.header.title, "svg"), "image/svg+xml");
+      downloadBytes(await embedSvgDownloadFonts(svg), exportFilename(parsed.value.header.title, "svg"), "image/svg+xml");
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "Failed to export SVG.");
     }
   }
 
   async function exportPng() {
-    if (!parsed.ok || !exportSvgText) {
+    if (!parsed.ok || !svg) {
       return;
     }
     try {
@@ -461,7 +455,7 @@ export function App() {
         }
         return;
       }
-      downloadBlob(await svgToPngBlob(exportSvgText, { scale: pngScale }), exportFilename(parsed.value.header.title, "png"));
+      downloadBlob(await svgToPngBlob(svg, { scale: pngScale }), exportFilename(parsed.value.header.title, "png"));
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "Failed to export PNG.");
     }
@@ -613,15 +607,16 @@ export function App() {
     const compiled = compileArrangement(parsed.value, program);
     const arrangement = startNoteIndex === 0 && omitInitialRests ? skipInitialArrangementRests(compiled) : compiled;
     const playbackArrangement = startNoteIndex === 0 ? arrangement : trimArrangementAtNote(arrangement, startNoteIndex);
+    highlights.setActive([]);
     setIsPlaying(true);
     try {
       await player.play(
         playbackArrangement,
         () => {
           setIsPlaying(false);
-          setActiveNoteIndices([]);
+          highlights.setActive([]);
         },
-        setActiveNoteIndices,
+        highlights.setActive,
         volume / 100,
         setPlaybackLoadStatus,
       );
@@ -638,14 +633,14 @@ export function App() {
     }
     const player = playerRef.current ?? new PreviewAudioPlayer();
     playerRef.current = player;
-    setActiveNoteIndices([]);
+    highlights.setActive([]);
     setIsPlaying(true);
     try {
       await player.play(
         compileArrangement(result.value, program),
         () => {
           setIsPlaying(false);
-          setActiveNoteIndices([]);
+          highlights.setActive([]);
         },
         undefined,
         volume / 100,
@@ -660,7 +655,7 @@ export function App() {
   function stopPlayback() {
     playerRef.current?.stop();
     setIsPlaying(false);
-    setActiveNoteIndices([]);
+    highlights.setActive([]);
   }
 
   function stop() {
@@ -703,9 +698,7 @@ export function App() {
   }
 
   function updateSource(nextSource: string) {
-    playerRef.current?.stop();
-    setIsPlaying(false);
-    setActiveNoteIndices([]);
+    stopPlayback();
     setSource(nextSource);
   }
   function clearSource() {
@@ -932,6 +925,7 @@ export function App() {
           pageWidthModeLabel={pageWidthModeLabel}
           pageCount={previewPageCount}
           svg={svg}
+          highlights={highlights}
           stale={previewIsStale}
           t={t}
           onClickPreview={playFromPreview}

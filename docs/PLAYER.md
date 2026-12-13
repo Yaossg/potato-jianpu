@@ -430,8 +430,10 @@ volume. Melodic programs play a scale; drum programs play repeated `X` notes.
 The frontend Settings panel also has an Export Settings section. Its audio
 sample rate control applies only to browser WAV and MP3 downloads.
 
-The frontend passes active note indexes back into `renderSvg()` so the SVG can
-highlight simultaneous notes across arrangement tracks.
+The sequencer reports simultaneous note starts across arrangement tracks.
+The preview updates the active note classes directly, without scheduling a
+React render for each group. A layout change restores the current highlights
+on the replacement SVG.
 
 Clicking a rendered note starts playback from that note index.
 
