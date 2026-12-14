@@ -22,6 +22,7 @@ interface ToolbarProps {
   onToggleLanguage: () => void;
   onToggleTheme: () => void;
   onToggleSettings: () => void;
+  showExamples: boolean;
   onToggleExamples: () => void;
   onOpenFile: (file: File) => void;
   onSaveSource: () => void;
@@ -52,6 +53,7 @@ export function Toolbar({
   onToggleLanguage,
   onToggleTheme,
   onToggleSettings,
+  showExamples,
   onToggleExamples,
   onOpenFile,
   onSaveSource,
@@ -90,7 +92,7 @@ export function Toolbar({
       <button type="button" className="icon-button" onClick={onToggleSettings} aria-label={t("settings")} title={t("settings")}>
         <ToolbarIcon name="settings" />
       </button>
-      <button type="button" className="icon-button" onClick={onToggleExamples} aria-label={t("examples")} title={t("examples")}>
+      <button type="button" className="icon-button" onClick={onToggleExamples} aria-expanded={showExamples} aria-label={t("examples")} title={t("examples")}>
         <ToolbarIcon name="examples" />
       </button>
       <button type="button" className="icon-button" onClick={chooseFile} aria-label={t("open")} title={t("open")}>

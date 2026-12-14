@@ -17,6 +17,11 @@ pnpm run cli -- export-mp3 examples/twinkle.jpu -o twinkle.mp3
 
 ## Files
 
+The browser groups scores into Basics, Classic melodies, Song collection,
+Transcriptions and Works by Codex. Search by title, subtitle, credit, filename,
+key or meter. When adding a score, list its filename stem in one category in
+`src/web/examples.ts`.
+
 | File | Purpose |
 | --- | --- |
 | `scale.jpu` | Small scale reference with explicit metadata and octave marks |
@@ -36,6 +41,8 @@ pnpm run cli -- export-mp3 examples/twinkle.jpu -o twinkle.mp3
 | `blocky-heroes.jpu` | Example with naturals and dense sixteenth notes |
 | `shining-from-the-underground.jpu` | Example with measure octave prefixes |
 | `the-same-song.jpu` | Image transcription with two lyric verses, repeats, alternate endings, and slurs |
+| `singing-and-smiling.jpu` | Chinese lyrics with a second voice joining partway through |
+| `lake-baikal.jpu` | Multiple verses, alternate endings and a D.C. jump with a coda |
 | `burning-dreams.jpu` | Image transcription in F major with Chinese lyrics, slurs, ties, and alternate endings |
 | `endless-flow.jpu` | Song in A major with Chinese lyrics, grace notes, ties, and alternate endings |
 | `vivalavida.jpu` | Complete 129-bar two-track transcription with chords, repeats, and cross-measure ties |

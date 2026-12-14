@@ -1,77 +1,60 @@
-import scale from "../../examples/scale.jpu?raw";
-import twinkle from "../../examples/twinkle.jpu?raw";
-import odeToJoy from "../../examples/ode-to-joy.jpu?raw";
-import _68example from "../../examples/6-8-example.jpu?raw";
-import drums from "../../examples/drums.jpu?raw";
-import jingleBells from "../../examples/jingle-bells.jpu?raw";
-import happyBirthday from "../../examples/happy-birthday.jpu?raw";
-import edelweiss from "../../examples/edelweiss.jpu?raw";
-import canon from "../../examples/canon.jpu?raw";
-import dearLittleWish from "../../examples/dear-little-wish.jpu?raw";
-import burningField from "../../examples/burning-field.jpu?raw";
-import blockyHeroes from "../../examples/blocky-heroes.jpu?raw";
-import shining from "../../examples/shining-from-the-underground.jpu?raw";
-import theSameSong from "../../examples/the-same-song.jpu?raw";
-import singingAndSmiling from "../../examples/singing-and-smiling.jpu?raw";
-import lakeBaikal from "../../examples/lake-baikal.jpu?raw";
-import burningDreams from "../../examples/burning-dreams.jpu?raw";
-import endlessFlow from "../../examples/endless-flow.jpu?raw";
-import vivaLaVida from "../../examples/vivalavida.jpu?raw";
-import dreamsUnderTheStarlight from "../../examples/dreams-in-the-starlight.jpu?raw";
-import sunnySkips from "../../examples/sunny-skips.jpu?raw";
-import epicBegin from "../../examples/epic-begin.jpu?raw";
-import epicEnd from "../../examples/epic-end.jpu?raw";
+import { assertParsed } from "../parser/index.js";
+import type { Language } from "./i18n.js";
 
-export const examples = [
-  scale,
-  twinkle,
-  odeToJoy,
-  _68example,
-  drums,
-  jingleBells,
-  happyBirthday,
-  edelweiss,
-  canon,
-  dearLittleWish,
-  burningField,
-  blockyHeroes,
-  shining,
-  theSameSong,
-  singingAndSmiling,
-  lakeBaikal,
-  burningDreams,
-  endlessFlow,
-  vivaLaVida,
-  dreamsUnderTheStarlight,
-  sunnySkips,
-  epicBegin,
-  epicEnd,
-];
+const categoryFiles = {
+  exampleBasics: ["scale", "6-8-example", "drums"],
+  exampleClassics: ["twinkle", "happy-birthday", "jingle-bells", "ode-to-joy", "edelweiss", "canon"],
+  exampleSongs: [
+    "the-same-song", "singing-and-smiling", "lake-baikal", "vivalavida",
+    "dear-little-wish", "dreams-in-the-starlight", "burning-dreams", "endless-flow",
+  ],
+  exampleTranscriptions: ["burning-field", "blocky-heroes", "shining-from-the-underground"],
+  exampleCodex: ["sunny-skips", "epic-begin", "epic-end"],
+};
 
-export function exampleTitle(source: string): string | null {
-  return headerField(source, "title");
+export type ExampleCategory = keyof typeof categoryFiles | "exampleAll";
+
+function describeExample(filename: string, source: string) {
+  const { header } = assertParsed(source);
+  const { title, subtitle, composer, timeSignature } = header;
+  const meter = `${timeSignature.beatsPerMeasure}/${timeSignature.beatsPerWholeNote}`;
+  const key = `1=${header.keySignatureText}`;
+  const searchText = [title, subtitle, composer, filename, filename.replaceAll("-", " "), meter].join(" ").toLowerCase();
+  return { filename, source, title, subtitle, key, searchText };
 }
 
-export function exampleName(source: string, language: "en" | "zh"): string {
-  const title = headerField(source, "title");
-  const subtitle = headerField(source, "subtitle");
-  if (language === "en") {
-    return title ?? subtitle ?? "Untitled example";
-  }
-  if (title && hasChineseText(title)) {
-    return title;
-  }
-  if (subtitle && hasChineseText(subtitle)) {
+type Example = ReturnType<typeof describeExample>;
+
+export function createExampleGroups(sources: Record<string, string>) {
+  return (Object.keys(categoryFiles) as (keyof typeof categoryFiles)[]).map(category => ({
+    category,
+    examples: categoryFiles[category].map(id => {
+      const filename = `${id}.jpu`;
+      return describeExample(filename, sources[`../../examples/${filename}`]);
+    }),
+  }));
+}
+
+export function searchExamples(groups: ReturnType<typeof createExampleGroups>, category: ExampleCategory, query: string) {
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const matches = groups.map(({ category, examples }) => ({
+    category,
+    examples: examples.filter(example => terms.every(term =>
+      term.startsWith("1=") ? example.key.toLowerCase() === term : example.searchText.includes(term)
+    )),
+  }));
+  const total = matches.reduce((sum, group) => sum + group.examples.length, 0);
+  const filters = [
+    { category: "exampleAll" as const, count: total },
+    ...matches.map(group => ({ category: group.category, count: group.examples.length })),
+  ];
+  const visible = matches.filter(group => group.examples.length > 0 && (category === "exampleAll" || category === group.category));
+  return { filters, visible, count: visible.reduce((sum, group) => sum + group.examples.length, 0) };
+}
+
+export function exampleName({ title, subtitle, filename }: Example, language: Language): string {
+  if (language === "zh" && !/[\u3400-\u9fff]/.test(title) && /[\u3400-\u9fff]/.test(subtitle)) {
     return subtitle;
   }
-  return title ?? subtitle ?? "Untitled example";
-}
-
-function headerField(source: string, field: "title" | "subtitle"): string | null {
-  const match = source.match(new RegExp(`^${field}:\\s*"([^"]*)"`, "m"));
-  return match?.[1] ?? null;
-}
-
-function hasChineseText(text: string): boolean {
-  return /[\u3400-\u9fff]/.test(text);
+  return title || subtitle || filename;
 }

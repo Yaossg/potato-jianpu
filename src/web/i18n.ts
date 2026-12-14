@@ -40,6 +40,17 @@ export type TranslationKey =
   | "githubSource"
   | "settings"
   | "examples"
+  | "exampleSearch"
+  | "exampleCategory"
+  | "exampleAll"
+  | "exampleBasics"
+  | "exampleClassics"
+  | "exampleSongs"
+  | "exampleTranscriptions"
+  | "exampleCodex"
+  | "exampleCount"
+  | "exampleEmpty"
+  | "exampleReset"
   | "open"
   | "save"
   | "stop"
@@ -153,6 +164,17 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     githubSource: "Source Code",
     settings: "Settings",
     examples: "Examples",
+    exampleSearch: "Search by title, credit, file or meter",
+    exampleCategory: "Example category",
+    exampleAll: "All",
+    exampleBasics: "Basics",
+    exampleClassics: "Classic melodies",
+    exampleSongs: "Song collection",
+    exampleTranscriptions: "Transcriptions",
+    exampleCodex: "Works by Codex",
+    exampleCount: "Results: {count}",
+    exampleEmpty: "No matching examples",
+    exampleReset: "Reset filters",
     open: "Open",
     save: "Save",
     stop: "Stop",
@@ -265,6 +287,17 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     githubSource: "Source Code",
     settings: "设置",
     examples: "示例",
+    exampleSearch: "搜索曲名、作者、文件名或拍号",
+    exampleCategory: "示例分类",
+    exampleAll: "全部",
+    exampleBasics: "基础练习",
+    exampleClassics: "经典旋律",
+    exampleSongs: "歌曲选编",
+    exampleTranscriptions: "扒谱",
+    exampleCodex: "Codex 作品",
+    exampleCount: "共 {count} 首",
+    exampleEmpty: "没有匹配的示例",
+    exampleReset: "重置筛选",
     open: "打开",
     save: "保存",
     stop: "停止",

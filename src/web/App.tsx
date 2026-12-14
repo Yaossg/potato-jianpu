@@ -745,6 +745,7 @@ export function App() {
           onToggleLanguage={toggleLanguage}
           onToggleTheme={toggleTheme}
           onToggleSettings={() => setShowSettings((visible) => !visible)}
+          showExamples={showExamples}
           onToggleExamples={() => setShowExamples((visible) => !visible)}
           onOpenFile={(file) => void openSourceFile(file)}
           onSaveSource={saveSourceFile}
