@@ -40,9 +40,58 @@ async function chooseFormat(format: VideoSettings["format"], width: number, heig
   throw new VideoUnsupportedError();
 }
 
-/** Rasterize only the current viewport, never a score-sized bitmap. */
+const NOTE_PAD = 4; // Include strokes and italic glyph overhangs outside the SVG bounding box.
+const SPRITE_GAP = 8;
+
+interface NoteSprite extends VideoBounds {
+  left: number;
+  right: number;
+  node: SVGGraphicsElement;
+  transform: DOMMatrix;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Pack separate normal and red copies below the score in the same vector image.
+ * Keeping each note isolated avoids coloring adjacent notes whose boxes overlap. */
+function packNotes(root: SVGSVGElement, notes: Map<number, NoteSprite>, scoreWidth: number, scoreHeight: number) {
+  let x = 0;
+  let y = Math.ceil(scoreHeight) + SPRITE_GAP;
+  let rowHeight = 0;
+  let width = Math.ceil(scoreWidth);
+  for (const note of notes.values()) {
+    const pairWidth = 2 * (note.width + SPRITE_GAP);
+    if (x && x + pairWidth > width) {
+      x = 0;
+      y += rowHeight + SPRITE_GAP;
+      rowHeight = 0;
+    }
+    note.x = x;
+    note.y = y;
+    const { a, b, c, d, e, f } = note.transform;
+    const normal = note.node;
+    const active = normal.cloneNode(true) as SVGGraphicsElement;
+    active.classList.add("active");
+    for (const node of [normal, active]) {
+      node.setAttribute("transform", `matrix(${a} ${b} ${c} ${d} ${e + x + NOTE_PAD - note.left} ${f + y + NOTE_PAD - note.top})`);
+      root.appendChild(node);
+      x += note.width + SPRITE_GAP;
+    }
+    width = Math.max(x, width);
+    rowHeight = Math.max(rowHeight, note.height);
+  }
+  const height = y + rowHeight;
+  root.setAttribute("width", String(width));
+  root.setAttribute("height", String(height));
+  root.setAttribute("viewBox", `0 0 ${width} ${height}`);
+}
+
+/** Decode fonts and score just once. Only the output viewport is a bitmap. */
 async function createScorePainter(score: ScoreDocument, options: VideoExportOptions) {
   const { width, height } = options.settings.size;
+  const { highlight } = options.settings;
   const svgText = await abortable(embedPngExportFonts(renderSvg(score, {
     ...options.renderOptions, activeNoteIndices: [], activeNoteIndex: undefined,
   })), options.signal);
@@ -54,10 +103,8 @@ async function createScorePainter(score: ScoreDocument, options: VideoExportOpti
   holder.style.cssText = "position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none";
   holder.appendChild(root);
   document.body.appendChild(holder);
-  const nodes = new Map<number, SVGGraphicsElement>();
-  const bounds = new Map<number, VideoBounds>();
+  const notes = new Map<number, NoteSprite>();
   try {
-    // Force layout before waiting for the SVG's embedded fonts.
     root.getBoundingClientRect();
     await abortable(document.fonts.ready, options.signal);
     const rootRect = root.getBoundingClientRect();
@@ -65,46 +112,76 @@ async function createScorePainter(score: ScoreDocument, options: VideoExportOpti
     root.querySelectorAll<SVGGraphicsElement>("[data-note-index]").forEach(node => {
       const index = Number(node.getAttribute("data-note-index"));
       const rect = node.getBoundingClientRect();
-      nodes.set(index, node);
-      bounds.set(index, { top: (rect.top - rootRect.top) * scale, bottom: (rect.bottom - rootRect.top) * scale });
+      const top = (rect.top - rootRect.top) * scale;
+      const bottom = (rect.bottom - rootRect.top) * scale;
+      const left = (rect.left - rootRect.left) * scale;
+      const right = (rect.right - rootRect.left) * scale;
+      notes.set(index, { node, transform: node.getCTM()!, left, right, top, bottom,
+        x: 0, y: 0, width: Math.ceil(right - left) + 2 * NOTE_PAD, height: Math.ceil(bottom - top) + 2 * NOTE_PAD });
     });
   } finally {
     holder.remove();
   }
-  root.setAttribute("width", String(width));
-  root.setAttribute("height", String(height));
-  const serializer = new XMLSerializer();
-  let lastKey: string | undefined;
-  let previousIndices: number[] = [];
+  if (highlight) packNotes(root, notes, scoreWidth, scoreHeight);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
+  const image = new Image();
+  try {
+    image.src = url;
+    await abortable(image.decode(), options.signal);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
   let top = 0;
-  return async (context: CanvasRenderingContext2D, indices: number[]) => {
+  let lastKey: string | undefined;
+  let lastHeight = 0;
+  let previous: NoteSprite[] = [];
+  return (indices: number[]) => {
     const key = indices.join(",");
     if (key === lastKey) return;
-    if (options.settings.highlight) {
-      for (const index of previousIndices) nodes.get(index)?.classList.remove("active");
-      for (const index of indices) nodes.get(index)?.classList.add("active");
-      previousIndices = indices;
-    }
-    const activeBounds = indices.flatMap(index => bounds.has(index) ? [bounds.get(index)!] : []);
-    const span = activeBounds.length ? Math.max(...activeBounds.map(b => b.bottom)) - Math.min(...activeBounds.map(b => b.top)) : 0;
+    const active = indices.flatMap(index => notes.has(index) ? [notes.get(index)!] : []);
+    const span = active.length ? Math.max(...active.map(b => b.bottom)) - Math.min(...active.map(b => b.top)) : 0;
     const viewHeight = Math.max(scoreWidth * height / width, span + 80);
     const viewWidth = viewHeight * width / height;
-    top = followVideoNotes(top, viewHeight, scoreHeight, activeBounds);
-    root.setAttribute("viewBox", `${(scoreWidth - viewWidth) / 2} ${top} ${viewWidth} ${viewHeight}`);
-    const url = URL.createObjectURL(new Blob([serializer.serializeToString(root)], { type: "image/svg+xml" }));
-    const image = new Image();
-    try {
-      image.src = url;
-      await abortable(image.decode(), options.signal);
-      options.signal.throwIfAborted();
+    const nextTop = followVideoNotes(top, viewHeight, scoreHeight, active);
+    const moved = lastKey === undefined || nextTop !== top || viewHeight !== lastHeight;
+    top = nextTop;
+    lastHeight = viewHeight;
+    lastKey = key;
+    if (!highlight && !moved) return;
+    const scale = height / viewHeight;
+    const left = (scoreWidth - viewWidth) / 2;
+    const origin = top;
+    // Redraw the old and new highlights, including any overlapping notes.
+    const dirty = moved ? [] : [...previous, ...active];
+    previous = active;
+    return (context: CanvasRenderingContext2D) => {
+      if (dirty.length) {
+        context.save();
+        context.beginPath();
+        for (const note of dirty) {
+          context.rect(Math.floor((note.left - left - NOTE_PAD) * scale), Math.floor((note.top - origin - NOTE_PAD) * scale),
+            Math.ceil(note.width * scale) + 1, Math.ceil(note.height * scale) + 1);
+        }
+        context.clip();
+      }
       context.fillStyle = options.renderOptions.background || "#ffffff";
       context.fillRect(0, 0, width, height);
-      context.drawImage(image, 0, 0, width, height);
-    } finally {
-      image.src = "";
-      URL.revokeObjectURL(url);
-    }
-    lastKey = key;
+      context.drawImage(image, 0, 0, scoreWidth, scoreHeight, -left * scale, -origin * scale, scoreWidth * scale, scoreHeight * scale);
+      if (highlight) {
+        const selected = new Set(indices);
+        const margin = 2 * NOTE_PAD + 2 / scale;
+        for (const [index, note] of notes) {
+          if (note.bottom + NOTE_PAD < origin || note.top - NOTE_PAD > origin + viewHeight) continue;
+          if (dirty.length && !dirty.some(other =>
+            note.left <= other.right + margin && note.right >= other.left - margin &&
+            note.top <= other.bottom + margin && note.bottom >= other.top - margin)) continue;
+          const x = note.x + (selected.has(index) ? note.width + SPRITE_GAP : 0);
+          context.drawImage(image, x, note.y, note.width, note.height,
+            (note.left - left - NOTE_PAD) * scale, (note.top - origin - NOTE_PAD) * scale, note.width * scale, note.height * scale);
+        }
+      }
+      if (dirty.length) context.restore();
+    };
   };
 }
 
@@ -136,7 +213,7 @@ export async function exportBrowserVideo(score: ScoreDocument, options: VideoExp
   });
   const videoSource = new CanvasSource(canvas, { codec: format.video, quality });
   const audioSource = new AudioSampleSource({ codec: format.audio, quality: AUDIO_QUALITY });
-  output.addVideoTrack(videoSource, { frameRate });
+  output.addVideoTrack(videoSource);
   output.addAudioTrack(audioSource);
   const cancel = () => { void output.cancel().catch(() => {}); };
   signal.addEventListener("abort", cancel, { once: true });
@@ -147,12 +224,18 @@ export async function exportBrowserVideo(score: ScoreDocument, options: VideoExp
     const frameCount = Math.ceil(duration * frameRate);
     let audioCursor = 0;
     let yieldedAt = performance.now();
-    for (let frame = 0; frame < frameCount; frame++) {
+    // Sample on the requested frame grid, but hold unchanged frames for up to
+    // two seconds to keep seeking responsive and audio chunks bounded.
+    let startFrame = 0;
+    paint(activeAt(0))!(context);
+    for (let frame = 1; frame <= frameCount; frame++) {
       signal.throwIfAborted();
-      const timestamp = frame / frameRate;
-      const end = Math.min((frame + 1) / frameRate, duration);
-      await paint(context, activeAt(timestamp));
+      const end = Math.min(frame / frameRate, duration);
+      const drawNext = frame < frameCount ? paint(activeAt(end)) : undefined;
+      if (!drawNext && frame < frameCount && frame - startFrame < frameRate * 2) continue;
+      const timestamp = startFrame / frameRate;
       await videoSource.add(timestamp, end - timestamp);
+      signal.throwIfAborted();
       // Interleave audio and video so the muxer need not buffer a whole track.
       const audioEnd = Math.min(audio.frames, Math.round(end * audio.sampleRate));
       if (audioEnd > audioCursor) {
@@ -163,8 +246,11 @@ export async function exportBrowserVideo(score: ScoreDocument, options: VideoExp
         try { await audioSource.add(sample); } finally { sample.close(); }
         audioCursor = audioEnd;
       }
-      if (performance.now() - yieldedAt > 40 || frame === frameCount - 1) {
-        onProgress("rendering", (frame + 1) / frameCount);
+      signal.throwIfAborted();
+      drawNext?.(context);
+      startFrame = frame;
+      if (performance.now() - yieldedAt > 40 || frame === frameCount) {
+        onProgress("rendering", frame / frameCount);
         await new Promise<void>(resolve => setTimeout(resolve, 0));
         yieldedAt = performance.now();
       }

@@ -374,12 +374,20 @@ Program, master volume, and initial-rest preference when export starts. Later
 edits do not change an in-progress export. Split pages and PNG scale do not
 affect video. The two-second audio release tail is retained without highlighting.
 
-`src/web/video-export.ts` renders the shared SVG once, embeds export fonts, and
-rasterizes the visible viewport when the active notes change. The viewport
+`src/web/video-export.ts` renders the shared SVG and decodes it once with
+embedded export fonts. With highlighting on, the vector image contains the
+static score and isolated normal and highlighted copies of each note. The
+canvas redraws the previous and current highlight regions, including overlapping
+notes. Moving or resizing the viewport redraws the full frame. The viewport
 follows active notes in both directions, including repeated sections, and fits
 widely separated simultaneous voices by zooming out. The timeline consumes the
 same expanded arrangement as audio, retaining sustained voices until their
 compiled events end. No editor, toolbar, or screen capture is included.
+
+The selected frame rate sets the time grid for highlight and viewport changes.
+Video uses variable frame durations, holding an unchanged image for up to two
+seconds per encoded sample. The final sample ends at the PCM duration. The
+average encoded frame rate reported by players can therefore be lower.
 
 Mediabunny uses WebCodecs to encode frames with explicit timestamps and mux
 them with PCM from the existing SoundFont renderer. Both encoders are checked

@@ -60,19 +60,31 @@ test("viewport follows forward and repeat-back jumps without moving for every no
   assert.equal(timeline.followVideoNotes(next, 450, 1600, []), next);
 });
 
-async function harness({ supported = ["avc", "aac"], cancelAtFrame, failFinalize = false } = {}) {
+async function harness({
+  supported = ["avc", "aac"], cancelAtFrame, failFinalize = false,
+  frames = 24001, secondTop = 100, source = "1 2 3 4",
+} = {}) {
   const controller = new AbortController();
   const state = { video: [], audio: [], images: 0, disposed: 0, removed: 0, pcmCalls: 0, progress: [], probes: [], highlights: 0, svgAttributes: {} };
+  state.draws = [];
   const root = {
     getAttribute: name => name === "width" ? "800" : "1200",
     setAttribute(name, value) { state.svgAttributes[name] = value; },
-    getBoundingClientRect: () => ({ width: 800, top: 0 }),
-    querySelectorAll: () => [{
-      getAttribute: () => "0", getBoundingClientRect: () => ({ top: 100, bottom: 130 }),
-      classList: { add() { state.highlights++; }, remove() {} },
-    }],
+    getBoundingClientRect: () => ({ width: 800, left: 0, top: 0 }),
+    appendChild() {},
+    querySelectorAll: () => [100, secondTop].map((top, index) => ({
+      getAttribute: () => String(index),
+      getBoundingClientRect: () => ({ left: 50, right: 70, top, bottom: top + 30 }),
+      getCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      setAttribute() {},
+      cloneNode() { return { setAttribute() {}, classList: { add() { state.highlights++; } } }; },
+    })),
   };
-  const context = { fillRect() {}, drawImage() { state.images++; } };
+  const context = {
+    save() {}, beginPath() {}, rect() {}, clip() {}, restore() {},
+    fillRect() { state.draws.push([]); },
+    drawImage(_image, ...args) { state.draws.at(-1).push(args); },
+  };
   const modules = {
     mediabunny: {
       canEncodeVideo: async (codec, { quality, ...options }) => {
@@ -86,7 +98,7 @@ async function harness({ supported = ["avc", "aac"], cancelAtFrame, failFinalize
         state = "pending";
         target = { buffer: new ArrayBuffer(1) };
         constructor() { state.output = this; }
-        addVideoTrack(_source, { frameRate }) { state.frameRate = frameRate; }
+        addVideoTrack(_source, metadata) { state.frameRate = metadata?.frameRate; }
         addAudioTrack() {}
         async start() { this.state = "started"; }
         async finalize() { if (failFinalize) throw Error("encoder failure"); this.state = "finalized"; }
@@ -112,7 +124,7 @@ async function harness({ supported = ["avc", "aac"], cancelAtFrame, failFinalize
     "../renderer/index.js": renderer,
     "./audio-export.js": { async renderDocumentPcm() {
       state.pcmCalls++;
-      return { frames: 24001, sampleRate: 48000, pcm: new Int16Array(48002) };
+      return { frames, sampleRate: 48000, pcm: new Int16Array(frames * 2) };
     } },
     "./svg-fonts.js": { embedPngExportFonts: async text => text },
     "./video-settings.js": videoSettings,
@@ -120,7 +132,7 @@ async function harness({ supported = ["avc", "aac"], cancelAtFrame, failFinalize
   };
   const exporter = await load("video-export", modules, {
     Blob, URL,
-    Image: class { async decode() {} },
+    Image: class { async decode() { state.images++; } },
     DOMParser: class { parseFromString() { return { documentElement: root }; } },
     XMLSerializer: class { serializeToString() { return "<svg/>"; } },
     document: {
@@ -130,7 +142,7 @@ async function harness({ supported = ["avc", "aac"], cancelAtFrame, failFinalize
       },
     },
   });
-  const run = (settings = DEFAULT_VIDEO_SETTINGS) => exporter.exportBrowserVideo(score("1 2 3 4"), {
+  const run = (settings = DEFAULT_VIDEO_SETTINGS) => exporter.exportBrowserVideo(score(source), {
     signal: controller.signal, renderOptions: {}, settings,
     onProgress: phase => state.progress.push(phase),
   });
@@ -143,7 +155,9 @@ test("video chooses MP4 only when both encoders work, otherwise falls back to We
     const result = await run();
     assert.equal(result.extension, expected);
     assert.equal(result.blob.type, `video/${expected}`);
-    assert.equal(state.video.length, 16);
+    assert.equal(state.video.length, 2);
+    assert.equal(state.video[0].duration, 0.5);
+    assert.equal(state.video[1].time, 0.5);
     assert.equal(state.video[0].time, 0);
     assert.equal(state.audio[0].timestamp, 0);
     const last = state.video.at(-1);
@@ -153,7 +167,12 @@ test("video chooses MP4 only when both encoders work, otherwise falls back to We
     assert.equal(state.output.state, "finalized");
     assert.equal(state.removed, 1);
     assert.ok(state.highlights > 0);
-    assert.ok(state.images < state.video.length, "unchanged notation reuses the last rasterized frame");
+    assert.equal(state.images, 1);
+    assert.equal(state.draws.length, 2);
+    const [first, second] = state.draws;
+    assert.ok(first[1][0] > second[1][0], "first note switches to its normal copy");
+    assert.ok(first[2][0] < second[2][0], "second note switches to its highlighted copy");
+    assert.deepEqual(first[1].slice(4), first[2].slice(4), "overlapping notes retain their positions");
   }
 });
 
@@ -165,14 +184,34 @@ test("video applies the chosen dimensions, frame rate, bitrate, format, and high
   const bitrate = 8_000_000;
   assert.deepEqual(state.probes, [{ codec: "avc", ...dimensions, frameRate: 60, bitrate }]);
   assert.deepEqual(state.canvas, { codec: "avc", ...dimensions, bitrate });
-  assert.equal(state.svgAttributes.width, "1000");
-  assert.equal(state.svgAttributes.height, "1778");
-  const viewBox = state.svgAttributes.viewBox.split(" ").map(Number);
-  assert.ok(Math.abs(viewBox[2] / viewBox[3] - dimensions.width / dimensions.height) < 1e-9);
-  assert.equal(state.frameRate, 60);
-  assert.equal(state.video.length, 31);
-  assert.equal(state.video[1].time, 1 / 60);
+  assert.equal(state.draws[0][0][6], dimensions.width);
+  assert.equal(state.frameRate, undefined, "muxer must preserve variable durations");
+  assert.equal(state.video.length, 1);
+  assert.equal(state.draws.length, 1);
+  assert.equal(state.video[0].duration, 24001 / 48000);
   assert.equal(state.highlights, 0);
+});
+
+test("variable frame durations preserve the selected timing grid and clear the release tail", async () => {
+  for (const frameRate of [24, 30, 60]) {
+    const { run, state } = await harness({ source: "tempo: 112\n===\n1 2", frames: 48000 * 3 });
+    await run({ ...DEFAULT_VIDEO_SETTINGS, frameRate });
+    const grid = beat => Math.ceil(beat * 60 / 112 * frameRate) / frameRate;
+    assert.deepEqual(state.video.map(frame => frame.time), [0, grid(1), grid(2)]);
+    assert.equal(state.video.at(-1).duration, 3 - grid(2));
+    assert.equal(state.draws.at(-1)[1][0], state.draws[1][1][0]);
+    assert.equal(state.draws.at(-1)[2][0], state.draws[0][2][0]);
+  }
+});
+
+test("unhighlighted video still follows notes and limits long holds without losing audio", async () => {
+  const { run, state } = await harness({ frames: 5 * 48000, secondTop: 900 });
+  await run({ ...DEFAULT_VIDEO_SETTINGS, highlight: false });
+  assert.deepEqual(state.video.map(frame => frame.time), [0, 0.5, 2.5, 4.5]);
+  assert.equal(state.draws.length, 2);
+  assert.ok(state.draws[1][0][5] < 0);
+  assert.deepEqual(state.audio.map(sample => sample.timestamp), [0, 0.5, 2.5, 4.5]);
+  assert.equal(state.audio.reduce((sum, sample) => sum + sample.data.length / 2, 0), 5 * 48000);
 });
 
 test("odd video dimensions use WebM in Auto and are rejected for explicit MP4", async () => {
