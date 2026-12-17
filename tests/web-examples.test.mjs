@@ -48,15 +48,16 @@ test("search combines author, title, filename, meter and key across languages", 
   assert.equal(catalog.exampleName(canon, "en"), "Canon");
 });
 
-test("the three 鸡排ZOPN scores have their own transcription category", () => {
+test("鸡排ZOPN scores have their own transcription category", () => {
+  const expected = [
+    "aqua-velvet.jpu", "blocky-heroes.jpu", "burning-field.jpu", "shining-from-the-underground.jpu",
+  ];
   const { visible, count } = catalog.searchExamples(groups, "exampleAll", "鸡排");
-  assert.equal(count, 3);
+  assert.equal(count, expected.length);
   assert.equal(visible.length, 1);
   assert.equal(visible[0].category, "exampleTranscriptions");
   const [group] = catalog.searchExamples(groups, "exampleTranscriptions", "").visible;
-  assert.deepEqual(Array.from(group.examples, example => example.filename).sort(), [
-    "blocky-heroes.jpu", "burning-field.jpu", "shining-from-the-underground.jpu",
-  ]);
+  assert.deepEqual(Array.from(group.examples, example => example.filename).sort(), expected);
 });
 
 test("a natural key query excludes its sharp and flat variants", () => {

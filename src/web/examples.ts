@@ -8,7 +8,7 @@ const categoryFiles = {
     "the-same-song", "singing-and-smiling", "lake-baikal", "vivalavida",
     "dear-little-wish", "dreams-in-the-starlight", "burning-dreams", "endless-flow",
   ],
-  exampleTranscriptions: ["burning-field", "blocky-heroes", "shining-from-the-underground"],
+  exampleTranscriptions: ["burning-field", "blocky-heroes", "shining-from-the-underground", "aqua-velvet"],
   exampleCodex: ["sunny-skips", "epic-begin", "epic-end"],
 };
 
