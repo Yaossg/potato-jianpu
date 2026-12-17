@@ -1788,14 +1788,19 @@ function mergeLineLayoutConstraints(
   };
 }
 
-function layoutGroupLines(group: ScoreLineGroup, pageWidth: number, hasLabels: boolean): LineLayout[] {
-  return group.lines.flatMap((line) => {
+function layoutGroupMusic(group: ScoreLineGroup, pageWidth: number, hasLabels: boolean) {
+  const offset = group.labelOffset + group.bracketOffset * 2;
+  const availableWidth = Math.max(1, pageWidth - offset);
+  const lines = group.lines.flatMap((line) => {
     const lyricConstraints = isPrimaryLyricLine(line, hasLabels)
       ? lyricLayoutConstraints(line, group.lyrics)
       : undefined;
     const constraints = mergeLineLayoutConstraints(lyricConstraints, navigationLayoutConstraints(line));
-    return layoutLine(line, pageWidth, constraints);
+    return layoutLine(line, availableWidth, constraints);
   });
+  const groupLayouts = alignLineLayouts(lines);
+  const groupMusicWidth = Math.max(0, ...groupLayouts.map((layout) => layout.width + offset));
+  return { groupLayouts, groupMusicWidth };
 }
 
 function finalBarMeasures(groups: ScoreLineGroup[]): Set<Measure> {
@@ -1829,6 +1834,22 @@ function isAlignedLyric(group: ScoreLineGroup, lyric: LyricLine, hasLabels: bool
   const primaryLine = primaryLineForLyrics(group, hasLabels);
   const anchorCount = primaryLine ? notesInLine(primaryLine).filter((note) => note.kind !== "rest").length : 0;
   return lyric.alignment.length > 1 && lyric.alignment.length <= anchorCount;
+}
+
+/** Measure the same horizontal layout used for drawing, without planning vertical decorations. */
+export function naturalScoreWidth(document: Document): number {
+  const hasLabels = document.score.some((line) => line.label !== undefined);
+  let width = 0;
+  for (const group of scoreLineGroups(document, hasLabels)) {
+    const { groupMusicWidth } = layoutGroupMusic(group, Infinity, hasLabels);
+    width = Math.max(width, groupMusicWidth);
+    for (const lyric of group.lyrics) {
+      if (!isAlignedLyric(group, lyric, hasLabels)) {
+        width = Math.max(width, lyricNaturalWidth(group, lyric));
+      }
+    }
+  }
+  return width;
 }
 
 function shouldJustifyGroup(justifyMode: JustifyMode, groupIndex: number, groupCount: number): boolean {
@@ -1917,8 +1938,7 @@ function layoutScore(document: Document, pageWidth: number): ScoreLayoutContext 
   const slurLanes = slurLaneMap(document, notesByLine);
   const finalMeasures = finalBarMeasures(groups);
   const layouts = groups.flatMap((group, groupIndex) => {
-    const groupLayouts = alignLineLayouts(layoutGroupLines(group, Math.max(1, pageWidth - group.labelOffset - group.bracketOffset * 2), hasLabels));
-    const groupMusicWidth = Math.max(0, ...groupLayouts.map((layout) => layout.width + group.labelOffset + group.bracketOffset * 2));
+    const { groupLayouts, groupMusicWidth } = layoutGroupMusic(group, pageWidth, hasLabels);
     return groupLayouts.map((lineLayout) => {
       const slurSegments = projectSlursToLine(document, lineLayout, notesByLine, slurLanes);
       const verticalPlan = planVerticalLine(

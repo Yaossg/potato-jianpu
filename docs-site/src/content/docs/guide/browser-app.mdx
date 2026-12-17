@@ -61,6 +61,8 @@ Choose a card to load the score. If the editor already contains text, the app as
 
 Page settings control visual preview and visual downloads: paper preset, orientation, width mode, page size, page margin, page numbers, measure numbers, notation color, background, and justification. Header fields such as `paginate`, `measureNumbers`, and `footer` can also provide visual-output defaults for a score.
 
+With **Custom** paper, choose **Content** under **Width mode** to size the page to the widest group of lines after the voices are aligned. The calculation also accounts for the header, track names, lyrics, and both page margins. The page width ranges from 240 to 2000 px. Groups that exceed the available space at the upper limit still scale down horizontally.
+
 Justification changes visual spacing only; it does not change the `.jpu` source, playback timing, or MIDI and audio output. Choose None to keep natural measure spacing, Except last line to expand every visual score line except the final one, or All lines to expand every visual score line. The selected mode is used by the preview and visual downloads.
 
 Choose a paper preset and orientation when the output should fit A4, B5, or Letter paper. Use custom width and height only when a target needs a specific page size. Pagination turns the preview and visual downloads into fixed-height pages; page margin, page numbers, and header-provided footer text then reserve space inside each page.

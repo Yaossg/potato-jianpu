@@ -220,8 +220,8 @@ export function App() {
   const previewParsed = parsed.ok ? parsed : lastValidParsedRef.current;
   const previewIsStale = !parsed.ok && previewParsed?.ok === true;
   const contentPageWidth = useMemo(
-    () => (previewParsed?.ok ? inferContentPageWidth(previewParsed.value, { minWidth: MIN_PAGE_WIDTH, maxWidth: MAX_PAGE_WIDTH }) : DEFAULT_PAGE_WIDTH),
-    [previewParsed],
+    () => (previewParsed?.ok ? inferContentPageWidth(previewParsed.value, { minWidth: MIN_PAGE_WIDTH, maxWidth: MAX_PAGE_WIDTH, pageMargin }) : DEFAULT_PAGE_WIDTH),
+    [previewParsed, pageMargin],
   );
   const customPageWidth = pageWidthMode === "panel" ? panelPageWidth : pageWidthMode === "content" ? contentPageWidth : manualPageWidth;
   const pageSize = resolvePageSize({

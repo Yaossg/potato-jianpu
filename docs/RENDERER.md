@@ -382,8 +382,12 @@ pnpm run cli -- export-pdf input.jpu -o output.pdf --page-width 800 --page-margi
 The frontend exposes this through the Settings panel. Panel width mode measures
 the preview panel with `ResizeObserver` and uses the available panel width as
 the render `pageWidth`. Content width mode uses `inferContentPageWidth()` to
-estimate the unwrapped natural score width from the current document. Manual
-mode keeps an explicit numeric width for preview and export. Selecting A4, B5,
+measure the widest score group after rhythmic alignment, including labels,
+brackets, aligned lyric spacing, and navigation marks. Ordinary lyrics and the
+estimated header width compete independently for the widest content. The
+function adds both horizontal margins before applying the page width limits
+(240–2000 px in the browser). Manual mode keeps an explicit numeric width
+for preview and export. Selecting A4, B5,
 or Letter resolves both width and height from the shared preset table and
 orientation, while Custom keeps the panel, content, and manual width modes
 available. The preview panel also uses responsive CSS so a wide exported page

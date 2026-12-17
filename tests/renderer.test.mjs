@@ -682,6 +682,41 @@ test("infers page width from natural score content", () => {
   assert.equal(inferContentPageWidth(long.value, { minWidth: 1, maxWidth: 120 }), 120);
 });
 
+test("content width fits the combined rhythm of simultaneous voices in either order", () => {
+  const early = "1/ 2/ 3/ 4/ 5 6 |";
+  const late = "1 2 3 4/ 5/ |";
+  const dense = "1/ 2/ 3/ 4/ 5 6/ 7/ |";
+  const width = (first, second) => {
+    const result = parse(`hidden: true\n===\nT1: 1 2 3 4 |\nT1: ${first}\nT2: ${second}`);
+    assert.equal(result.ok, true);
+    const pageWidth = inferContentPageWidth(result.value);
+    assert.deepEqual(analyzeScoreLayout(result.value, { pageWidth }), []);
+    assert.doesNotMatch(renderSvg(result.value, { pageWidth }), /class="score-group scaled"/);
+    assert.equal(analyzeScoreOverwidth(result.value, pageWidth - 1)[0]?.naturalWidth, pageWidth);
+    return pageWidth;
+  };
+  assert.equal(width(early, late), width(dense, dense));
+  assert.equal(width(late, early), width(early, late));
+});
+
+test("content width includes layout constraints, implicit track names, and page margins", () => {
+  for (const source of [
+    'T1.name: "Melody"\n===\n1 2 3 4',
+    '===\nT1: 1 2 3 4\nT2: 5 6 7 1\n"one two three four"',
+    '===\n1 2 3 4\n"uninterruptedlylonglyric"',
+    '===\n1 2 3 4 [Fine]',
+  ]) {
+    const result = parse(`hidden: true\n${source}`);
+    assert.equal(result.ok, true);
+    const pageMargin = 20;
+    const pageWidth = inferContentPageWidth(result.value, { pageMargin });
+    assert.equal(pageWidth, inferContentPageWidth(result.value) + 2 * pageMargin);
+    assert.deepEqual(analyzeScoreLayout(result.value, { pageWidth, pageMargin }), []);
+    assert.equal(analyzeScoreLayout(result.value, { pageWidth: pageWidth - 1, pageMargin }).length, 1);
+    assert.equal(inferContentPageWidth(result.value, { pageMargin, maxWidth: 100 }), 100);
+  }
+});
+
 test("scales a single overwide score line into the page width", () => {
   const result = parse("1--- 2--- 3--- 4---");
   assert.equal(result.ok, true);

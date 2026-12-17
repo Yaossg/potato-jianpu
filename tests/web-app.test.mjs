@@ -194,6 +194,19 @@ test("playback video receives the current score, page settings, and sound settin
   assert.equal(ui.props("Toolbar").exportingVideo, false);
 });
 
+test("content width preserves aligned voices when margins change in preview and export", async () => {
+  const ui = app("T1: 1/ 2/ 3/ 4/ 5 6 | 1/ 2/ 3/ 4/ 5 6 |\nT2: 1 2 3/ 4/ 5/ 6/ | 1 2 3/ 4/ 5/ 6/ |");
+  await ui.event("SettingsPanel", "onPageWidthModeChange", "content");
+  const width = ui.props("PreviewPanel").pageWidth;
+  await ui.event("SettingsPanel", "onPageMarginChange", 30);
+  const preview = ui.props("PreviewPanel");
+  assert.equal(preview.pageWidth, width + 60);
+  assert.equal(ui.props("Toolbar").videoPageSize.width, preview.pageWidth);
+  assert.doesNotMatch(preview.svg, /class="score-group scaled"/);
+  await ui.event("Toolbar", "onExportSvg");
+  assert.equal(ui.downloads[0], preview.svg);
+});
+
 test("video can inherit the resolved page width and the height of one paginated page", async () => {
   const ui = app();
   const videoPageSize = () => ({ ...ui.props("Toolbar").videoPageSize });
