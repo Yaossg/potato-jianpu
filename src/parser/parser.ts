@@ -1,4 +1,5 @@
 import {
+  groupScoreLines,
   VELOCITY_MAP,
   type Accidental,
   type Diagnostic,
@@ -1340,28 +1341,9 @@ class Parser {
     }
   }
 
-  private scoreLineGroups(lines: ScoreLine[]): ScoreLine[][] {
-    if (!lines.some((line) => line.label !== undefined)) {
-      return lines.map((line) => [line]);
-    }
-    const groups: ScoreLine[][] = [];
-    let current: ScoreLine[] = [];
-    for (const line of lines) {
-      if (line.label === "T1" && current.length > 0) {
-        groups.push(current);
-        current = [];
-      }
-      current.push(line);
-    }
-    if (current.length > 0) {
-      groups.push(current);
-    }
-    return groups;
-  }
-
   private validateLyrics(lines: ScoreLine[]) {
     const hasLabels = lines.some((line) => line.label !== undefined);
-    for (const group of this.scoreLineGroups(lines)) {
+    for (const group of groupScoreLines(lines)) {
       const lyrics = group.flatMap((line) => line.lyrics ?? []);
       if (lyrics.length === 0) {
         continue;

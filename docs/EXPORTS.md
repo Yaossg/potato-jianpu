@@ -379,8 +379,12 @@ embedded export fonts. With highlighting on, the vector image contains the
 static score and isolated normal and highlighted copies of each note. The
 canvas redraws the previous and current highlight regions, including overlapping
 notes. Moving or resizing the viewport redraws the full frame. The viewport
-follows active notes in both directions, including repeated sections, and fits
-widely separated simultaneous voices by zooming out. The timeline consumes the
+follows the active score groups in both directions, including repeated sections.
+Each group uses the combined bounds of all its notes across simultaneous tracks,
+so a taller ornament or dynamic later in the group does not shift the view.
+The opening view includes the visible header and the first played group,
+zooming out as needed. Gaps and the release tail retain the last framing.
+The timeline consumes the
 same expanded arrangement as audio, retaining sustained voices until their
 compiled events end. No editor, toolbar, or screen capture is included.
 

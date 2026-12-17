@@ -1,5 +1,6 @@
 import {
   actualNotePerBeat,
+  groupScoreLines,
   VELOCITY_LABELS,
   type Document,
   type LyricLine,
@@ -1660,33 +1661,11 @@ function alignLineLayouts(layouts: LineLayout[]): LineLayout[] {
   return aligned;
 }
 
-function scoreLineGroups(document: Document): ScoreLineGroup[] {
-  const hasLabels = document.score.some((line) => line.label !== undefined);
-  if (!hasLabels) {
-    return document.score.map((line) => {
-      const lyrics = line.lyrics ?? [];
-      const labelOffset = labelOffsetForTexts([scoreLineDisplayLabel(document, line, "T1"), ...lyrics.map((lyric) => lyricLineDisplayLabel(document, lyric))]);
-      return { lines: [line], lyrics, bracketed: false, labelOffset, bracketOffset: 0 };
-    });
-  }
-
-  const groups: ScoreLine[][] = [];
-  let current: ScoreLine[] = [];
-  for (const line of document.score) {
-    if (line.label === "T1" && current.length > 0) {
-      groups.push(current);
-      current = [];
-    }
-    current.push(line);
-  }
-  if (current.length > 0) {
-    groups.push(current);
-  }
-
-  return groups.map((lines) => {
+function scoreLineGroups(document: Document, hasLabels: boolean): ScoreLineGroup[] {
+  return groupScoreLines(document.score).map((lines) => {
     const lyrics = lines.flatMap((line) => line.lyrics ?? []);
     const labelOffset = labelOffsetForTexts([
-      ...lines.map((line) => scoreLineDisplayLabel(document, line)),
+      ...lines.map((line) => scoreLineDisplayLabel(document, line, hasLabels ? "" : "T1")),
       ...lyrics.map((lyric) => lyricLineDisplayLabel(document, lyric)),
     ]);
     const bracketed = lines.length > 1;
@@ -1932,8 +1911,8 @@ function isPrimaryLyricLine(line: ScoreLine, hasLabels: boolean): boolean {
 }
 
 function layoutScore(document: Document, pageWidth: number): ScoreLayoutContext {
-  const groups = scoreLineGroups(document);
   const hasLabels = document.score.some((line) => line.label !== undefined);
+  const groups = scoreLineGroups(document, hasLabels);
   const notesByLine = lineNotesByTrack(document);
   const slurLanes = slurLaneMap(document, notesByLine);
   const finalMeasures = finalBarMeasures(groups);

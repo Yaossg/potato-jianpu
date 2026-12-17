@@ -1,5 +1,5 @@
-import type { Document, Measure, Note, Pitch, ScoreLine } from "../core/index.js";
-import { isPercussionTrackLabel } from "../core/index.js";
+import type { Document, Measure, Note, Pitch } from "../core/index.js";
+import { groupScoreLines, isPercussionTrackLabel } from "../core/index.js";
 
 export interface MelodyNote {
   chord: number[] | "rest";
@@ -589,22 +589,6 @@ function restMeasure(duration: number, range: Measure["range"]): Measure {
   };
 }
 
-function arrangementLineGroups(lines: ScoreLine[]): ScoreLine[][] {
-  const groups: ScoreLine[][] = [];
-  let current: ScoreLine[] = [];
-  for (const line of lines) {
-    if (line.label === "T1" && current.length > 0) {
-      groups.push(current);
-      current = [];
-    }
-    current.push(line);
-  }
-  if (current.length > 0) {
-    groups.push(current);
-  }
-  return groups;
-}
-
 function playbackDuration(note: Note): number {
   return note.duration.value * (note.ornament?.kind === "fermata" ? FERMATA_DURATION_FACTOR : 1);
 }
@@ -711,7 +695,7 @@ export function compileArrangement(document: Document, program = 0): Arrangement
   const trackMeasures = new Map<string, Measure[]>();
   const segments: ArrangementSegment[] = [];
   let groupStart = 0;
-  for (const group of arrangementLineGroups(document.score)) {
+  for (const group of groupScoreLines(document.score)) {
     const lines = group.map((line) => ({
       name: line.label ?? "",
       measures: line.measures,

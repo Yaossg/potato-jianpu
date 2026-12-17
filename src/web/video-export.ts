@@ -8,7 +8,7 @@ import { renderSvg, type RenderOptions } from "../renderer/index.js";
 import { renderDocumentPcm, type BrowserAudioExportOptions } from "./audio-export.js";
 import { embedPngExportFonts } from "./svg-fonts.js";
 import { VIDEO_BITRATES, type VideoSettings } from "./video-settings.js";
-import { abortable, createVideoTimeline, followVideoNotes, type VideoBounds } from "./video-timeline.js";
+import { abortable, createVideoTimeline, createVideoViewport, type VideoBounds } from "./video-timeline.js";
 
 export type VideoExportPhase = "preparing" | "rendering" | "finalizing";
 export interface VideoExportOptions extends BrowserAudioExportOptions {
@@ -131,7 +131,8 @@ async function createScorePainter(score: ScoreDocument, options: VideoExportOpti
   } finally {
     URL.revokeObjectURL(url);
   }
-  let top = 0;
+  const viewport = createVideoViewport(score, notes, scoreWidth * height / width, scoreHeight);
+  let lastTop = 0;
   let lastKey: string | undefined;
   let lastHeight = 0;
   let previous: NoteSprite[] = [];
@@ -139,18 +140,15 @@ async function createScorePainter(score: ScoreDocument, options: VideoExportOpti
     const key = indices.join(",");
     if (key === lastKey) return;
     const active = indices.flatMap(index => notes.has(index) ? [notes.get(index)!] : []);
-    const span = active.length ? Math.max(...active.map(b => b.bottom)) - Math.min(...active.map(b => b.top)) : 0;
-    const viewHeight = Math.max(scoreWidth * height / width, span + 80);
+    const { top: origin, height: viewHeight } = viewport(indices);
     const viewWidth = viewHeight * width / height;
-    const nextTop = followVideoNotes(top, viewHeight, scoreHeight, active);
-    const moved = lastKey === undefined || nextTop !== top || viewHeight !== lastHeight;
-    top = nextTop;
+    const moved = lastKey === undefined || origin !== lastTop || viewHeight !== lastHeight;
+    lastTop = origin;
     lastHeight = viewHeight;
     lastKey = key;
     if (!highlight && !moved) return;
     const scale = height / viewHeight;
     const left = (scoreWidth - viewWidth) / 2;
-    const origin = top;
     // Redraw the old and new highlights, including any overlapping notes.
     const dirty = moved ? [] : [...previous, ...active];
     previous = active;

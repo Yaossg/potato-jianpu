@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import ts from "typescript";
+import * as core from "../dist/core/index.js";
 import * as player from "../dist/player/index.js";
 import * as renderer from "../dist/renderer/index.js";
 import { parse } from "../dist/parser/index.js";
@@ -19,7 +20,7 @@ async function load(name, imports = {}, globals = {}) {
   } });
   return exports;
 }
-const timeline = await load("video-timeline");
+const timeline = await load("video-timeline", { "../core/index.js": core });
 const videoSettings = await load("video-settings");
 const { DEFAULT_VIDEO_SETTINGS } = videoSettings;
 function score(source) {
@@ -62,7 +63,7 @@ test("viewport follows forward and repeat-back jumps without moving for every no
 
 async function harness({
   supported = ["avc", "aac"], cancelAtFrame, failFinalize = false,
-  frames = 24001, secondTop = 100, source = "1 2 3 4",
+  frames = 24001, noteTops = [100, 100], source = "1 2 3 4",
 } = {}) {
   const controller = new AbortController();
   const state = { video: [], audio: [], images: 0, disposed: 0, removed: 0, pcmCalls: 0, progress: [], probes: [], highlights: 0, svgAttributes: {} };
@@ -72,7 +73,7 @@ async function harness({
     setAttribute(name, value) { state.svgAttributes[name] = value; },
     getBoundingClientRect: () => ({ width: 800, left: 0, top: 0 }),
     appendChild() {},
-    querySelectorAll: () => [100, secondTop].map((top, index) => ({
+    querySelectorAll: () => noteTops.map((top, index) => ({
       getAttribute: () => String(index),
       getBoundingClientRect: () => ({ left: 50, right: 70, top, bottom: top + 30 }),
       getCTM: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
@@ -205,13 +206,55 @@ test("variable frame durations preserve the selected timing grid and clear the r
 });
 
 test("unhighlighted video still follows notes and limits long holds without losing audio", async () => {
-  const { run, state } = await harness({ frames: 5 * 48000, secondTop: 900 });
+  const { run, state } = await harness({ frames: 5 * 48000, source: "1\n2", noteTops: [100, 900] });
   await run({ ...DEFAULT_VIDEO_SETTINGS, highlight: false });
   assert.deepEqual(state.video.map(frame => frame.time), [0, 0.5, 2.5, 4.5]);
   assert.equal(state.draws.length, 2);
   assert.ok(state.draws[1][0][5] < 0);
   assert.deepEqual(state.audio.map(sample => sample.timestamp), [0, 0.5, 2.5, 4.5]);
   assert.equal(state.audio.reduce((sum, sample) => sum + sample.data.length / 2, 0), 5 * 48000);
+});
+
+test("a higher annotation later on a line does not move the video after scrolling", async () => {
+  for (const highlight of [true, false]) {
+    const { run, state } = await harness({
+      frames: 2 * 48000, source: "1\n2 3(tr) 4", noteTops: [100, 600, 545, 600],
+    });
+    await run({ ...DEFAULT_VIDEO_SETTINGS, highlight });
+    assert.equal(state.draws.length, highlight ? 4 : 2);
+    const secondLine = state.draws[1][0];
+    assert.ok(secondLine[5] < 0);
+    assert.ok(545 * secondLine[7] / 1200 + secondLine[5] >= 0, "the annotation fits from the start");
+    for (const draw of state.draws.slice(2)) assert.deepEqual(draw[0], secondLine);
+  }
+});
+
+test("a tall opening group keeps the header and all voices in frame through the release tail", async () => {
+  const { run, state } = await harness({
+    frames: 3 * 48000, source: 'title: "Opening"\n===\nT1: 1 2(tr) 3\nT2: 4 5',
+    noteTops: [220, 165, 220, 800, 800],
+  });
+  await run();
+  assert.equal(state.draws.length, 4);
+  const opening = state.draws[0][0];
+  assert.equal(Math.abs(opening[5]), 0);
+  assert.ok(830 * opening[7] / 1200 <= DEFAULT_VIDEO_SETTINGS.size.height);
+  for (const draw of state.draws.slice(1)) assert.deepEqual(draw[0], opening);
+});
+
+test("opening zoom ends on the next line and hidden headers reserve no space", async () => {
+  for (const hidden of [false, true]) {
+    const { run, state } = await harness({
+      source: `hidden: ${hidden}\n===\n1\n2`, noteTops: [500, 1050],
+    });
+    await run();
+    const [[first], [second]] = state.draws;
+    const { width } = DEFAULT_VIDEO_SETTINGS.size;
+    assert.equal(first[5] < 0, hidden);
+    assert.equal(first[6] < width, !hidden);
+    assert.equal(second[6], width);
+    assert.ok(second[5] < 0);
+  }
 });
 
 test("odd video dimensions use WebM in Auto and are rejected for explicit MP4", async () => {
