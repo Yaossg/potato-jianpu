@@ -54,30 +54,48 @@ test("search combines author, title, filename, meter and key across languages", 
   assert.equal(catalog.exampleName(canon, "en"), "Canon");
 });
 
+const pairedTranscriptions = [
+  ["Burning Field", "S3-OP"],
+  ["Aqua Velvet", "S4-OP"],
+  ["Blocky Heroes", "BSMC-OP1"],
+  ["Mask", "BSMC-28"],
+  ["Shining from the Underground", "BSMCF-OP"],
+  ["Together", "BSMCF-13"],
+];
+
 test("鸡排ZOPN scores have their own transcription category", () => {
-  const expected = [
-    "aqua-velvet-full-score.jpu", "aqua-velvet-main-melody.jpu",
-    "blocky-heroes.jpu", "burning-field.jpu", "shining-from-the-underground.jpu",
-  ];
-  const { visible, count } = catalog.searchExamples(groups, "exampleAll", "鸡排");
-  assert.equal(count, expected.length);
+  const { visible, count } = catalog.searchExamples(groups, "exampleAll", "鸡排ZOPN");
+  assert.equal(count, pairedTranscriptions.length * 2 + 1);
   assert.equal(visible.length, 1);
   assert.equal(visible[0].category, "exampleTranscriptions");
-  const [group] = catalog.searchExamples(groups, "exampleTranscriptions", "").visible;
-  assert.deepEqual(Array.from(group.examples, example => example.filename).sort(), expected);
+  assert.equal(catalog.searchExamples(groups, "exampleTranscriptions", "").count, count);
 });
 
-test("both Aqua Velvet versions have distinct searchable names in each language", () => {
-  for (const [filename, zh, en] of [
-    ["aqua-velvet-main-melody.jpu", "主旋律", "Main melody"],
-    ["aqua-velvet-full-score.jpu", "总谱", "Full score"],
-  ]) {
-    for (const [language, label] of [["zh", zh], ["en", en]]) {
-      const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", `Aqua Velvet ${label}`);
-      assert.equal(count, 1);
-      const [example] = visible[0].examples;
-      assert.equal(example.filename, filename);
-      assert.equal(catalog.exampleName(example, language), `Aqua Velvet · ${label}`);
+test("Ancient Wilds is available only as a full score", () => {
+  const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", "Ancient Wilds");
+  assert.equal(count, 1);
+  const [example] = visible[0].examples;
+  assert.equal(example.filename, "ancient-wilds-full-score.jpu");
+  assert.equal(example.subtitle, "S4-ED");
+  assert.equal(catalog.exampleName(example, "zh"), "Ancient Wilds · 总谱");
+  assert.equal(catalog.exampleName(example, "en"), "Ancient Wilds · Full score");
+});
+
+test("paired transcriptions have distinct searchable melody and full score names in both languages", () => {
+  for (const [title, subtitle] of pairedTranscriptions) {
+    const stem = title.toLowerCase().replaceAll(" ", "-");
+    for (const [suffix, zh, en] of [
+      ["main-melody", "主旋律", "Main melody"],
+      ["full-score", "总谱", "Full score"],
+    ]) {
+      for (const [language, label] of [["zh", zh], ["en", en]]) {
+        const query = `${title} ${subtitle} ${label}`;
+        const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", query);
+        assert.equal(count, 1, query);
+        const [example] = visible[0].examples;
+        assert.equal(example.filename, `${stem}-${suffix}.jpu`);
+        assert.equal(catalog.exampleName(example, language), `${title} · ${label}`);
+      }
     }
   }
 });

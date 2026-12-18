@@ -38,11 +38,19 @@ version labels to the example buttons.
 | `edelweiss.jpu` | Two-track 3/4 song with aligned Chinese and English lyrics |
 | `canon.jpu` | Multi-track arrangement with chords, repeats, and dense rhythm |
 | `dear-little-wish.jpu` | Long example with dense compact notation |
-| `burning-field.jpu` | Example with rests, ties, and octave marks |
-| `blocky-heroes.jpu` | Example with naturals and dense sixteenth notes |
-| `shining-from-the-underground.jpu` | Example with measure octave prefixes |
-| `aqua-velvet-main-melody.jpu` | Aqua Velvet melody with dotted rhythms and cross-measure ties |
-| `aqua-velvet-full-score.jpu` | Aqua Velvet arrangement for piano, strings, synth bass and percussion |
+| `burning-field-main-melody.jpu` | Pickup notes, ties and octave marks |
+| `burning-field-full-score.jpu` | Bass and drum introduction with a sustained lead note at the end |
+| `aqua-velvet-main-melody.jpu` | Dotted rhythms and cross-measure ties |
+| `aqua-velvet-full-score.jpu` | Piano, strings, synth bass and percussion |
+| `ancient-wilds-full-score.jpu` | Three parts with overlapping phrases and a closing diminuendo |
+| `blocky-heroes-main-melody.jpu` | Naturals, repeated notes and dense sixteenth notes |
+| `blocky-heroes-full-score.jpu` | Bass introduction, lead synth and high guitar responses |
+| `mask-main-melody.jpu` | Sixteenth-note patterns and changes of register |
+| `mask-full-score.jpu` | Piano taking over the melody while the electric guitar sustains a note |
+| `shining-from-the-underground-main-melody.jpu` | Measure octave prefixes and dotted durations |
+| `shining-from-the-underground-full-score.jpu` | Melody moving from bells to a bass riff and synth lead |
+| `together-main-melody.jpu` | Three melodic tracks with a theme, countermelody and solo |
+| `together-full-score.jpu` | Synth counterpoint, sixteenth-note bass and four percussion tracks |
 | `the-same-song.jpu` | Image transcription with two lyric verses, repeats, alternate endings, and slurs |
 | `singing-and-smiling.jpu` | Chinese lyrics with a second voice joining partway through |
 | `lake-baikal.jpu` | Multiple verses, alternate endings and a D.C. jump with a coda |
