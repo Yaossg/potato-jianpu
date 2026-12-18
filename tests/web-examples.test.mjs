@@ -5,14 +5,20 @@ import vm from "node:vm";
 import ts from "typescript";
 import * as parser from "../dist/parser/index.js";
 
-const source = await readFile(new URL("../src/web/examples.ts", import.meta.url), "utf8");
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
-});
+async function compileWebModule(filename) {
+  const source = await readFile(new URL(`../src/web/${filename}`, import.meta.url), "utf8");
+  return ts.transpileModule(source, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+}
+
+const i18n = {};
+vm.runInNewContext(await compileWebModule("i18n.ts"), { exports: i18n });
 const catalog = {};
-vm.runInNewContext(outputText, {
+vm.runInNewContext(await compileWebModule("examples.ts"), {
   exports: catalog,
   require(path) {
+    if (path === "./i18n.js") return i18n;
     assert.equal(path, "../parser/index.js");
     return parser;
   },
@@ -50,7 +56,8 @@ test("search combines author, title, filename, meter and key across languages", 
 
 test("鸡排ZOPN scores have their own transcription category", () => {
   const expected = [
-    "aqua-velvet.jpu", "blocky-heroes.jpu", "burning-field.jpu", "shining-from-the-underground.jpu",
+    "aqua-velvet-full-score.jpu", "aqua-velvet-main-melody.jpu",
+    "blocky-heroes.jpu", "burning-field.jpu", "shining-from-the-underground.jpu",
   ];
   const { visible, count } = catalog.searchExamples(groups, "exampleAll", "鸡排");
   assert.equal(count, expected.length);
@@ -58,6 +65,21 @@ test("鸡排ZOPN scores have their own transcription category", () => {
   assert.equal(visible[0].category, "exampleTranscriptions");
   const [group] = catalog.searchExamples(groups, "exampleTranscriptions", "").visible;
   assert.deepEqual(Array.from(group.examples, example => example.filename).sort(), expected);
+});
+
+test("both Aqua Velvet versions have distinct searchable names in each language", () => {
+  for (const [filename, zh, en] of [
+    ["aqua-velvet-main-melody.jpu", "主旋律", "Main melody"],
+    ["aqua-velvet-full-score.jpu", "总谱", "Full score"],
+  ]) {
+    for (const [language, label] of [["zh", zh], ["en", en]]) {
+      const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", `Aqua Velvet ${label}`);
+      assert.equal(count, 1);
+      const [example] = visible[0].examples;
+      assert.equal(example.filename, filename);
+      assert.equal(catalog.exampleName(example, language), `Aqua Velvet · ${label}`);
+    }
+  }
 });
 
 test("a natural key query excludes its sharp and flat variants", () => {

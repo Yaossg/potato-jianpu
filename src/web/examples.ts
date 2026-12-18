@@ -1,5 +1,5 @@
 import { assertParsed } from "../parser/index.js";
-import type { Language } from "./i18n.js";
+import { translate, type Language } from "./i18n.js";
 
 const categoryFiles = {
   exampleBasics: ["scale", "6-8-example", "drums"],
@@ -8,7 +8,10 @@ const categoryFiles = {
     "the-same-song", "singing-and-smiling", "lake-baikal", "vivalavida",
     "dear-little-wish", "dreams-in-the-starlight", "burning-dreams", "endless-flow",
   ],
-  exampleTranscriptions: ["burning-field", "blocky-heroes", "shining-from-the-underground", "aqua-velvet"],
+  exampleTranscriptions: [
+    "burning-field", "blocky-heroes", "shining-from-the-underground",
+    "aqua-velvet-main-melody", "aqua-velvet-full-score",
+  ],
   exampleCodex: ["sunny-skips", "epic-begin", "epic-end"],
 };
 
@@ -19,8 +22,13 @@ function describeExample(filename: string, source: string) {
   const { title, subtitle, composer, timeSignature } = header;
   const meter = `${timeSignature.beatsPerMeasure}/${timeSignature.beatsPerWholeNote}`;
   const key = `1=${header.keySignatureText}`;
-  const searchText = [title, subtitle, composer, filename, filename.replaceAll("-", " "), meter].join(" ").toLowerCase();
-  return { filename, source, title, subtitle, key, searchText };
+  const version = filename.endsWith("-main-melody.jpu") ? "exampleMainMelody"
+    : filename.endsWith("-full-score.jpu") ? "exampleFullScore" : undefined;
+  const labels = version && { en: translate("en", version), zh: translate("zh", version) };
+  const searchText = [
+    title, subtitle, composer, filename, filename.replaceAll("-", " "), meter, labels?.en, labels?.zh,
+  ].join(" ").toLowerCase();
+  return { filename, source, title, subtitle, key, searchText, labels };
 }
 
 type Example = ReturnType<typeof describeExample>;
@@ -52,9 +60,8 @@ export function searchExamples(groups: ReturnType<typeof createExampleGroups>, c
   return { filters, visible, count: visible.reduce((sum, group) => sum + group.examples.length, 0) };
 }
 
-export function exampleName({ title, subtitle, filename }: Example, language: Language): string {
-  if (language === "zh" && !/[\u3400-\u9fff]/.test(title) && /[\u3400-\u9fff]/.test(subtitle)) {
-    return subtitle;
-  }
-  return title || subtitle || filename;
+export function exampleName({ title, subtitle, filename, labels }: Example, language: Language): string {
+  const useSubtitle = language === "zh" && !/[\u3400-\u9fff]/.test(title) && /[\u3400-\u9fff]/.test(subtitle);
+  const name = useSubtitle ? subtitle : title || subtitle || filename;
+  return labels ? `${name} · ${labels[language]}` : name;
 }

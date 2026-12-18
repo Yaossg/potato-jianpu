@@ -19,8 +19,9 @@ pnpm run cli -- export-mp3 examples/twinkle.jpu -o twinkle.mp3
 
 The browser groups scores into Basics, Classic melodies, Song collection,
 Transcriptions and Works by Codex. Search by title, subtitle, credit, filename,
-key or meter. When adding a score, list its filename stem in one category in
-`src/web/examples.ts`.
+key, meter or version. When adding a score, list its filename stem in one category in
+`src/web/examples.ts`. The suffixes `-main-melody` and `-full-score` add localized
+version labels to the example buttons.
 
 | File | Purpose |
 | --- | --- |
@@ -40,6 +41,8 @@ key or meter. When adding a score, list its filename stem in one category in
 | `burning-field.jpu` | Example with rests, ties, and octave marks |
 | `blocky-heroes.jpu` | Example with naturals and dense sixteenth notes |
 | `shining-from-the-underground.jpu` | Example with measure octave prefixes |
+| `aqua-velvet-main-melody.jpu` | Aqua Velvet melody with dotted rhythms and cross-measure ties |
+| `aqua-velvet-full-score.jpu` | Aqua Velvet arrangement for piano, strings, synth bass and percussion |
 | `the-same-song.jpu` | Image transcription with two lyric verses, repeats, alternate endings, and slurs |
 | `singing-and-smiling.jpu` | Chinese lyrics with a second voice joining partway through |
 | `lake-baikal.jpu` | Multiple verses, alternate endings and a D.C. jump with a coda |

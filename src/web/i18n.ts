@@ -47,6 +47,8 @@ export type TranslationKey =
   | "exampleClassics"
   | "exampleSongs"
   | "exampleTranscriptions"
+  | "exampleMainMelody"
+  | "exampleFullScore"
   | "exampleCodex"
   | "exampleCount"
   | "exampleEmpty"
@@ -171,6 +173,8 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     exampleClassics: "Classic melodies",
     exampleSongs: "Song collection",
     exampleTranscriptions: "Transcriptions",
+    exampleMainMelody: "Main melody",
+    exampleFullScore: "Full score",
     exampleCodex: "Works by Codex",
     exampleCount: "Results: {count}",
     exampleEmpty: "No matching examples",
@@ -294,6 +298,8 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     exampleClassics: "经典旋律",
     exampleSongs: "歌曲选编",
     exampleTranscriptions: "扒谱",
+    exampleMainMelody: "主旋律",
+    exampleFullScore: "总谱",
     exampleCodex: "Codex 作品",
     exampleCount: "共 {count} 首",
     exampleEmpty: "没有匹配的示例",
