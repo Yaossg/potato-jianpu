@@ -9,10 +9,13 @@ const categoryFiles = {
     "dear-little-wish", "dreams-in-the-starlight", "burning-dreams", "endless-flow",
   ],
   exampleTranscriptions: [
+    "the-block-world-main-melody", "the-block-world-full-score",
     "burning-field-main-melody", "burning-field-full-score",
     "aqua-velvet-main-melody", "aqua-velvet-full-score",
     "ancient-wilds-full-score",
     "blocky-heroes-main-melody", "blocky-heroes-full-score",
+    "hot-dance-main-melody", "hot-dance-full-score",
+    "face-to-the-truth-main-melody", "face-to-the-truth-full-score",
     "mask-main-melody", "mask-full-score",
     "shining-from-the-underground-main-melody", "shining-from-the-underground-full-score",
     "together-main-melody", "together-full-score",

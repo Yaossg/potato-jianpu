@@ -55,9 +55,12 @@ test("search combines author, title, filename, meter and key across languages", 
 });
 
 const pairedTranscriptions = [
+  ["The Block World", "S1-00"],
   ["Burning Field", "S3-OP"],
   ["Aqua Velvet", "S4-OP"],
   ["Blocky Heroes", "BSMC-OP1"],
+  ["Hot Dance", "BSMC-OP2"],
+  ["Face to the Truth", "BSMC-OP3"],
   ["Mask", "BSMC-28"],
   ["Shining from the Underground", "BSMCF-OP"],
   ["Together", "BSMCF-13"],

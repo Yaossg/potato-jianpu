@@ -38,6 +38,8 @@ version labels to the example buttons.
 | `edelweiss.jpu` | Two-track 3/4 song with aligned Chinese and English lyrics |
 | `canon.jpu` | Multi-track arrangement with chords, repeats, and dense rhythm |
 | `dear-little-wish.jpu` | Long example with dense compact notation |
+| `the-block-world-main-melody.jpu` | Dotted sixteenths in a nine-bar theme and a tied final note |
+| `the-block-world-full-score.jpu` | Piano melody and chord voicings with a sustained layer entering on the reprise |
 | `burning-field-main-melody.jpu` | Pickup notes, ties and octave marks |
 | `burning-field-full-score.jpu` | Bass and drum introduction with a sustained lead note at the end |
 | `aqua-velvet-main-melody.jpu` | Dotted rhythms and cross-measure ties |
@@ -45,6 +47,10 @@ version labels to the example buttons.
 | `ancient-wilds-full-score.jpu` | Three parts with overlapping phrases and a closing diminuendo |
 | `blocky-heroes-main-melody.jpu` | Naturals, repeated notes and dense sixteenth notes |
 | `blocky-heroes-full-score.jpu` | Bass introduction, lead synth and high guitar responses |
+| `hot-dance-main-melody.jpu` | Low pickup notes, accidentals and a returning theme at 132 BPM |
+| `hot-dance-full-score.jpu` | Square and sawtooth leads trading phrases over bass and five percussion parts |
+| `face-to-the-truth-main-melody.jpu` | Four-bar introduction and short contrasting phrases at 170 BPM |
+| `face-to-the-truth-full-score.jpu` | The piano takes over the guitar melody in bars 13–20 before the final riff |
 | `mask-main-melody.jpu` | Sixteenth-note patterns and changes of register |
 | `mask-full-score.jpu` | Piano taking over the melody while the electric guitar sustains a note |
 | `shining-from-the-underground-main-melody.jpu` | Measure octave prefixes and dotted durations |
