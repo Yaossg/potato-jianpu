@@ -1617,6 +1617,54 @@ test("aligns differing simultaneous track rhythms when beat boundaries match", (
   assert.equal(new Set(finalBarXs(svg)).size, 1);
 });
 
+test("compacts alternating half-beat onsets but keeps consecutive eighth notes full width", () => {
+  const staggered = parse("T1: 1 2 3 4 |\nT2: 5/ 6 7 1 2/ |");
+  const dense = parse("T1: 1 2 3 4 |\nT2: 5/ 6/ 7/ 1/ 2/ 3/ 4/ 5/ |");
+  assert.equal(staggered.ok, true);
+  assert.equal(dense.ok, true);
+
+  const svg = renderSvg(staggered.value);
+  const relativeX = (index) => noteX(svg, index) - noteX(svg, 0);
+  assert.deepEqual([0, 1, 2, 3].map(relativeX), [0, 36, 60, 84]);
+  assert.deepEqual([4, 5, 6, 7, 8].map(relativeX), [0, 24, 48, 72, 96]);
+  assert.deepEqual(finalBarXs(svg).map((x) => x - noteX(svg, 0)), [120, 120]);
+
+  const denseSvg = renderSvg(dense.value);
+  assert.equal(noteX(denseSvg, 6) - noteX(denseSvg, 5), 24);
+  assert.deepEqual(finalBarXs(denseSvg).map((x) => x - noteX(denseSvg, 0)), [192, 192]);
+});
+
+test("spaces uneven offsets by local rhythm with a half-width minimum", () => {
+  const result = parse("T1: 1 2 3 4 |\nT2: 5// 6 7 1 2/. |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+
+  // A quarter-beat offset splits a beat into three quarters and one quarter.
+  assert.equal(noteX(svg, 1) - noteX(svg, 5), 18);
+  assert.equal(noteX(svg, 6) - noteX(svg, 1), 12);
+});
+
+test("reserves space for an accidental after a staggered duration dash", () => {
+  const result = parse("T1: 1/ 2- #3 4/ |\nT2: 0--- |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+
+  assert.equal(dashCenterX(svg, 4) - noteX(svg, 1), 12);
+  assert.equal(dashCenterX(svg, 1) - noteX(svg, 1), 24);
+  assert.equal(noteX(svg, 2) - dashCenterX(svg, 1), 34);
+});
+
+test("aligns duration dashes after slides and trailing grace notes with simultaneous notes", () => {
+  for (const ornament of ["(~)", "(>2)"]) {
+    const result = parse("T1: 1" + ornament + "- 3 4 |\nT2: 0/ 1/ 2 3 4 |");
+    assert.equal(result.ok, true);
+    for (const justifyMode of ["none", "all"]) {
+      const svg = renderSvg(result.value, { pageWidth: 320, justifyMode });
+      assert.ok(Math.abs(dashCenterX(svg, 0) - noteX(svg, 5)) < 1e-9);
+    }
+  }
+});
+
 test("preserves rhythmic order when a track sustains across beat boundaries", () => {
   const result = parse('time: 2/4\n===\nT1: 1/ 2 1/\nT2: 5, 6,');
   assert.equal(result.ok, true);
@@ -1870,6 +1918,16 @@ test("keeps lyric-expanded multi-track rhythm anchors aligned", () => {
   assert.equal(noteX(svg, 0), noteX(svg, 2));
   assert.equal(noteX(svg, 1), noteX(svg, 3));
   assert.ok(noteX(svg, 1) - noteX(svg, 0) >= (lyricEstimatedWidth("wonderful") + lyricEstimatedWidth("evening")) / 2 + 6);
+});
+
+test("keeps lyrics clear of each other across staggered onsets with leading accidentals", () => {
+  const result = parse('T1: #1 2 #3 4 |\nT2: 5/ 6 7 1 2/ |\n"wonderful evening wonderful"');
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  const minimum = (lyricEstimatedWidth("wonderful") + lyricEstimatedWidth("evening")) / 2 + 6;
+  assert.equal(lyricSyllableX(svg, "evening"), noteX(svg, 1));
+  assert.equal(noteX(svg, 1) - noteX(svg, 0), minimum);
+  assert.equal(noteX(svg, 2) - noteX(svg, 1), minimum);
 });
 
 test("scales overwide aligned lyrics with their score group", () => {

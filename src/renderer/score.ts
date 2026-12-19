@@ -267,7 +267,7 @@ function renderDuration(note: Note, x: number, y: number, full: boolean, dashAnc
     parts.push(`<circle class="dot" cx="${x + DIMENSIONS.dotXOffset + i * DIMENSIONS.dotSpacing + maxOffset + ornamentOffset}" cy="${y - 9}" r="3"/>`);
   }
   for (const dashAnchor of dashAnchors) {
-    parts.push(`<line class="dash" x1="${dashAnchor - 10 + ornamentOffset}" y1="${y - 9}" x2="${dashAnchor + 6 + ornamentOffset}" y2="${y - 9}"/>`);
+    parts.push(`<line class="dash" x1="${dashAnchor - 10}" y1="${y - 9}" x2="${dashAnchor + 6}" y2="${y - 9}"/>`);
   }
   return parts.join("");
 }
@@ -1531,27 +1531,6 @@ export type ScoreGeometryWarning =
       pageHeight: number;
     };
 
-function timelineKey(value: number): string {
-  return value.toFixed(9);
-}
-
-interface MeasureRhythmPositions {
-  noteStarts: number[];
-  dashStarts: number[][];
-}
-
-function measureRhythmPositions(measure: Measure): MeasureRhythmPositions {
-  let start = 0;
-  const noteStarts: number[] = [];
-  const dashStarts: number[][] = [];
-  for (const note of measure.notes) {
-    noteStarts.push(start);
-    dashStarts.push(Array.from({ length: note.duration.dashes }, (_, index) => start + (index + 1) / 4));
-    start += note.duration.value;
-  }
-  return { noteStarts, dashStarts };
-}
-
 function noteAdvanceInLayout(layout: MeasureLayout, noteIndex: number): number {
   const position = layout.notePositions[noteIndex] ?? 0;
   const nextPosition = layout.notePositions[noteIndex + 1];
@@ -1563,20 +1542,6 @@ function rhythmicSlotWidth(layout: MeasureLayout, noteIndex: number): number {
   return Math.max(0, noteAdvanceInLayout(layout, noteIndex) - note.duration.dashes * DIMENSIONS.dashSpacing);
 }
 
-function setTimelineWidth(widthsByStart: Map<string, { start: number; width: number }>, start: number, width: number) {
-  const key = timelineKey(start);
-  const current = widthsByStart.get(key);
-  widthsByStart.set(key, { start, width: Math.max(current?.width ?? 0, width) });
-}
-
-function positionsForStarts(starts: number[], positionsByStart: Map<string, number>): number[] {
-  return starts.map((start) => positionsByStart.get(timelineKey(start)) ?? 0);
-}
-
-function dashPositionsForStarts(starts: number[][], positionsByStart: Map<string, number>): number[][] {
-  return starts.map((dashStarts) => positionsForStarts(dashStarts, positionsByStart));
-}
-
 function measureTrailingWidth(measure: Measure): number {
   return 4 + (measure.repeatEnd ? DIMENSIONS.repeatRightPadding - DIMENSIONS.leftPadding : 0);
 }
@@ -1585,44 +1550,95 @@ function measureContentWidth(layout: MeasureLayout): number {
   return layout.width - layout.leftPadding - layout.rightPadding - measureTrailingWidth(layout.measure);
 }
 
-function alignMeasureLayouts(measureLayouts: MeasureLayout[]): MeasureLayout[] {
-  const positionsByMeasure = measureLayouts.map((layout) => measureRhythmPositions(layout.measure));
-  const widthsByStart = new Map<string, { start: number; width: number }>();
-  const leadingWidthsByStart = new Map<string, { start: number; width: number }>();
-  const leadingWidth = (note: Note): number => ornamentLeftWidthOf(note) + (note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0);
+interface RhythmAnchor {
+  voice: number;
+  duration: number;
+  left: number;
+  right: number;
+}
 
-  for (const [layoutIndex, layout] of measureLayouts.entries()) {
-    const positions = positionsByMeasure[layoutIndex]!;
-    for (const [noteIndex] of layout.measure.notes.entries()) {
-      const leftWidth = leadingWidth(layout.measure.notes[noteIndex]!);
-      setTimelineWidth(leadingWidthsByStart, positions.noteStarts[noteIndex]!, leftWidth);
-      setTimelineWidth(widthsByStart, positions.noteStarts[noteIndex]!, rhythmicSlotWidth(layout, noteIndex) - leftWidth);
-      for (const dashStart of positions.dashStarts[noteIndex]!) {
-        setTimelineWidth(widthsByStart, dashStart, DIMENSIONS.dashSpacing);
+interface RhythmColumn {
+  start: number;
+  anchors: RhythmAnchor[];
+  x: number;
+}
+
+function noteLeadingWidth(note: Note): number {
+  return ornamentLeftWidthOf(note) + (note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0);
+}
+
+function placeRhythmColumns(columns: RhythmColumn[]): number {
+  const voices = new Map<number, { end: number; duration: number; rightEdge: number }>();
+  let previous: RhythmColumn | undefined;
+  let width = 0;
+  for (const column of columns) {
+    // Share one base advance over the shortest voice interval spanning this gap.
+    // Offsets between voices still need at least half an advance to read in order.
+    if (previous) {
+      const elapsed = column.start - previous.start;
+      let shortest = Infinity;
+      for (const voice of voices.values()) {
+        if (voice.end >= column.start) shortest = Math.min(shortest, voice.duration);
       }
+      column.x = previous.x + DIMENSIONS.baseNoteWidth * Math.max(0.5, elapsed / shortest);
     }
+
+    // Only consecutive anchors in the same voice need full notation clearance.
+    // Resolve the shared center before advancing any of the voices.
+    for (const anchor of column.anchors) {
+      const rightEdge = voices.get(anchor.voice)?.rightEdge ?? 0;
+      column.x = Math.max(column.x, rightEdge + anchor.left);
+    }
+    for (const anchor of column.anchors) {
+      const rightEdge = column.x + anchor.right;
+      voices.set(anchor.voice, { end: column.start + anchor.duration, duration: anchor.duration, rightEdge });
+      width = Math.max(width, rightEdge);
+    }
+    previous = column;
+  }
+  return width;
+}
+
+function alignMeasureLayouts(measureLayouts: MeasureLayout[]): MeasureLayout[] {
+  const columns = new Map<string, RhythmColumn>();
+  function addAnchor(start: number, anchor: RhythmAnchor): RhythmColumn {
+    const key = start.toFixed(9);
+    let column = columns.get(key);
+    if (!column) {
+      column = { start, anchors: [], x: 0 };
+      columns.set(key, column);
+    }
+    column.anchors.push(anchor);
+    return column;
   }
 
-  const timeline = [...widthsByStart.values()].sort((a, b) => a.start - b.start);
-  const positionsByStart = new Map<string, number>();
-  let position = 0;
-  for (const entry of timeline) {
-    position += leadingWidthsByStart.get(timelineKey(entry.start))?.width ?? 0;
-    positionsByStart.set(timelineKey(entry.start), position);
-    position += entry.width;
-  }
+  const rows = measureLayouts.map((layout, voice) => {
+    let start = 0;
+    return layout.measure.notes.map((note, index) => {
+      const left = noteLeadingWidth(note);
+      const right = rhythmicSlotWidth(layout, index) - left;
+      const duration = note.duration.dashes > 0 ? 1 / 4 : note.duration.value;
+      const head = addAnchor(start, { voice, duration, left, right });
+      const dashes = Array.from({ length: note.duration.dashes }, (_, i) =>
+        addAnchor(start + (i + 1) / 4, { voice, duration: 1 / 4, left: 0, right: DIMENSIONS.dashSpacing }),
+      );
+      start += note.duration.value;
+      return { head, left, dashes };
+    });
+  });
 
+  const width = placeRhythmColumns([...columns.values()].sort((a, b) => a.start - b.start));
   const leftPadding = Math.max(...measureLayouts.map((layout) => layout.leftPadding));
   const rightPadding = Math.max(...measureLayouts.map((layout) => layout.rightPadding));
   return measureLayouts.map((layout, layoutIndex) => {
-    const positions = positionsByMeasure[layoutIndex]!;
+    const row = rows[layoutIndex]!;
     return {
       ...layout,
-      width: position + leftPadding + rightPadding + 4 + (layout.measure.repeatEnd ? DIMENSIONS.repeatRightPadding - DIMENSIONS.leftPadding : 0),
+      width: width + leftPadding + rightPadding + measureTrailingWidth(layout.measure),
       leftPadding,
       rightPadding,
-      notePositions: positionsForStarts(positions.noteStarts, positionsByStart).map((x, index) => x - leadingWidth(layout.measure.notes[index]!)),
-      dashPositions: dashPositionsForStarts(positions.dashStarts, positionsByStart),
+      notePositions: row.map(({ head, left }) => head.x - left),
+      dashPositions: row.map(({ dashes }) => dashes.map((dash) => dash.x)),
     };
   });
 }
@@ -1704,7 +1720,7 @@ function renderedLyricSyllables(lyric: LyricLine): RenderedLyricSyllable[] {
   return syllables;
 }
 
-function lyricLayoutConstraints(line: ScoreLine, lyrics: LyricLine[]): LineLayoutConstraints | undefined {
+function lyricLayoutConstraints(line: ScoreLine, group: ScoreLineGroup): LineLayoutConstraints | undefined {
   const soundingNotes = notesInLine(line).filter((note) => note.kind !== "rest");
   if (soundingNotes.length <= 1) {
     return undefined;
@@ -1713,7 +1729,7 @@ function lyricLayoutConstraints(line: ScoreLine, lyrics: LyricLine[]): LineLayou
   const widths = Array.from({ length: soundingNotes.length }, () => 0);
   let lineStartPadding = 0;
   let lineEndPadding = 0;
-  for (const lyric of lyrics) {
+  for (const lyric of group.lyrics) {
     if (lyric.alignment.length <= 1 || lyric.alignment.length > soundingNotes.length) {
       continue;
     }
@@ -1741,8 +1757,11 @@ function lyricLayoutConstraints(line: ScoreLine, lyrics: LyricLine[]): LineLayou
     if (widths[index] === 0 || widths[index + 1] === 0) {
       continue;
     }
-    const requiredAdvance = widths[index]! / 2 + widths[index + 1]! / 2 + LYRIC_SYLLABLE_GAP;
     const note = soundingNotes[index]!;
+    // Multi-voice columns align digit centers, but layoutMeasure measures from
+    // the left of any accidental or grace notes preceding each digit.
+    const offset = group.lines.length > 1 ? noteLeadingWidth(note) - noteLeadingWidth(soundingNotes[index + 1]!) : 0;
+    const requiredAdvance = widths[index]! / 2 + widths[index + 1]! / 2 + LYRIC_SYLLABLE_GAP + offset;
     minAdvanceByNote.set(note, Math.max(minAdvanceByNote.get(note) ?? 0, requiredAdvance));
   }
   return { minAdvanceByNote, lineStartPadding, lineEndPadding };
@@ -1797,7 +1816,7 @@ function layoutGroupMusic(group: ScoreLineGroup, pageWidth: number, hasLabels: b
   const availableWidth = Math.max(1, pageWidth - offset);
   const lines = group.lines.flatMap((line) => {
     const lyricConstraints = isPrimaryLyricLine(line, hasLabels)
-      ? lyricLayoutConstraints(line, group.lyrics)
+      ? lyricLayoutConstraints(line, group)
       : undefined;
     const constraints = mergeLineLayoutConstraints(lyricConstraints, navigationLayoutConstraints(line));
     return layoutLine(line, availableWidth, constraints);

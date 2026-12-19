@@ -183,20 +183,23 @@ interface LineLayout {
 `notePositions` are x offsets within a measure before the measure-level left
 padding is applied.
 
-In labeled multi-voice groups, simultaneous tracks share measure-local rhythmic
-anchors. Each track remains on its source line, and all tracks in the group
-share one horizontal scale when the group is overwide. Each measure uses the
-union of note, rest, and duration-dash start times across its tracks, so events
-with the same start time are placed at the same x coordinate even when a voice
-sustains across a beat boundary. The shared coordinate uses enough horizontal advance
-for the widest note or duration mark at that rhythmic position, so accidentals
-and dotted notes can reserve the required space without shifting another track
-off the beat. Pitch digits and their lyrics share the alignment coordinate;
-accidentals and leading grace notes reserve space to its left.
-Dash extension marks are treated as their own rhythmic anchors,
-so a held note's extension aligns with later notes in simultaneous tracks
-instead of moving as one block with the held note head. Different start times
-retain their chronological order, and measure barlines align across tracks.
+In labeled multi-voice groups, each measure shares a timeline across tracks.
+Notes, rests, and individual duration dashes at the same written time share an
+x coordinate, so a dash can align with a later note in another track.
+
+For each interval between successive anchors on the timeline, the renderer
+finds the shortest rhythmic span covering that interval in any track. The
+initial advance is `baseNoteWidth × interval / span`, with a minimum of half
+`baseNoteWidth`. In `4/4`, two quarter-note runs offset by half a beat can
+therefore advance by 12 units per half beat, while consecutive eighth notes
+in one track still need 24 units each.
+
+Within each track, adjacent anchors must also leave room for the right side
+of the earlier mark and the left side of the later one. This accounts for dots,
+ornaments, accidentals, and aligned lyrics. Pitch digits and their lyric anchors
+share the same x coordinate. The rightmost extent across all tracks determines
+the measure's content width, keeping barlines aligned. Overwide groups share
+one horizontal scale.
 
 Lyric lines render below the preceding score group. A normal lyric string uses
 whitespace-separated alignment units. An automatic lyric string written as
