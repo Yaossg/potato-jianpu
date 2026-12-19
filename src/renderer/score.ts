@@ -277,6 +277,10 @@ function renderRestOrDrum(note: Note, x: number, y: number): string {
   return `<text class="note" x="${x}" y="${y}" text-anchor="middle">${text}</text>`;
 }
 
+function tieAnchorX({ note, x }: Pick<LineEntry, "note" | "x">): number {
+  return x + (note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0);
+}
+
 function renderTie(startX: number, endX: number, tieY: number): string {
   if (endX <= startX) {
     return "";
@@ -973,8 +977,8 @@ function collectVerticalItems(
       items.push({
         id: `tie:${entry.note.index}`,
         band: "tie",
-        x1: endingBoundary ?? previous?.x ?? geometry.leftEdgeX,
-        x2: entry.x + (entry.note.kind === "pitch" ? maxAccidentalOffset(entry.note.chord) : 0),
+        x1: endingBoundary ?? (previous ? tieAnchorX(previous) : geometry.leftEdgeX),
+        x2: tieAnchorX(entry),
         height: DIMENSIONS.tieHeight + DIMENSIONS.tieStrokeWidth,
         gap: DIMENSIONS.verticalLaneGap,
         sourceOrder: entry.note.range.start.offset,
@@ -984,7 +988,7 @@ function collectVerticalItems(
       items.push({
         id: `tie:${nextNote.index}`,
         band: "tie",
-        x1: entry.x,
+        x1: tieAnchorX(entry),
         x2: geometry.rightEdgeX,
         height: DIMENSIONS.tieHeight + DIMENSIONS.tieStrokeWidth,
         gap: DIMENSIONS.verticalLaneGap,
@@ -1393,13 +1397,13 @@ function renderLine(
       }
     }
     if (entry.note.tie && previous && !entry.note.tieFromEnding) {
-      const startX = previous.x + (previous.note.kind === "pitch" ? maxAccidentalOffset(previous.note.chord) : 0);
-      const endX = entry.x + (entry.note.kind === "pitch" ? maxAccidentalOffset(entry.note.chord) : 0);
+      const startX = tieAnchorX(previous);
+      const endX = tieAnchorX(entry);
       const placement = layout.verticalPlan?.placements.get(`tie:${entry.note.index}`);
       const tieOffset = (placement?.anchor ?? chordHeight(entry.note) + DIMENSIONS.verticalLaneGap) + DIMENSIONS.tieStrokeWidth / 2;
       parts.push(renderTie(startX, endX, entry.y - tieOffset));
     } else if (entry.note.tie) {
-      const endX = entry.x + (entry.note.kind === "pitch" ? maxAccidentalOffset(entry.note.chord) : 0);
+      const endX = tieAnchorX(entry);
       const placement = layout.verticalPlan?.placements.get(`tie:${entry.note.index}`);
       const tieOffset = (placement?.anchor ?? chordHeight(entry.note) + DIMENSIONS.verticalLaneGap) + DIMENSIONS.tieStrokeWidth / 2;
       const startX = entry.note.tieFromEnding ? endingTieStartX(entry.note) : fragmentEdgeX(leftTieEdgeX, DIMENSIONS.tieStrokeWidth, "left");
@@ -1407,7 +1411,7 @@ function renderLine(
     }
     const nextRendered = nextNote ? lineEntries.some((candidate) => candidate.note === nextNote) : false;
     if (nextNote?.tie && !nextNote.tieFromEnding && !nextRendered) {
-      const startX = entry.x + (entry.note.kind === "pitch" ? maxAccidentalOffset(entry.note.chord) : 0);
+      const startX = tieAnchorX(entry);
       const placement = layout.verticalPlan?.placements.get(`tie:${nextNote.index}`);
       const tieOffset = (placement?.anchor ?? chordHeight(entry.note) + DIMENSIONS.verticalLaneGap) + DIMENSIONS.tieStrokeWidth / 2;
       parts.push(renderOutgoingTie(startX, fragmentEdgeX(rightTieEdgeX, DIMENSIONS.tieStrokeWidth, "right"), entry.y - tieOffset));

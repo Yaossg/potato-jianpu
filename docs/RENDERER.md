@@ -582,7 +582,9 @@ Disjoint navigation marks may reuse a lower height.
 Ties render as filled SVG paths above notes.
 
 Local ties are drawn between adjacent rendered note entries in the same source
-line.
+line. Layout and drawing both anchor ties at the digit center, including the
+offset for the widest accidental in a chord. Consecutive ties can share this
+endpoint at the same height, including incoming and outgoing partial ties.
 
 If a tied note starts a source line, the renderer draws an incoming partial tie.
 If a note at the end of a source line ties into the next note, the renderer

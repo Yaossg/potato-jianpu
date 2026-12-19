@@ -409,6 +409,22 @@ test("renders cross-line ties as cut halves after justification", () => {
   assert.match(paths[1], /^M0\.5,[^ ]+ Q[^ ]+ [^ ]+ Q[^ ]+ [^ ]+ Z$/);
 });
 
+test("keeps consecutive ties level across accidentals and line breaks", () => {
+  for (const note of ["{6, #4}", "b3"]) {
+    const tied = `~${note}---`;
+    const result = parse(`${note}--- |\n${tied} | ${tied} | ${tied} | ${tied} |\n${tied}`);
+    assert.equal(result.ok, true);
+    const svg = renderSvg(result.value, { pageWidth: 620, justifyMode: "all" });
+    const paths = tiePaths(svg);
+    assert.equal(paths.length, 7);
+    // The middle line starts with an incoming half and ends with an outgoing half.
+    const incomingY = pathYValues(paths[1])[2];
+    for (let index = 1; index <= 4; index += 1) {
+      assert.deepEqual(pathStart(paths[index + 1]), [noteX(svg, index), incomingY], note);
+    }
+  }
+});
+
 test("keeps short slurs close to their notes and adjacent slurs separate", () => {
   const result = parse("$(11)$(22)");
   assert.equal(result.ok, true);
