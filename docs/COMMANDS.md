@@ -35,12 +35,19 @@ application without the documentation subsite.
 ```sh
 pnpm run check
 pnpm run test
+pnpm run test:examples:full
 pnpm run test:coverage
 pnpm run web:build
 ```
 
-`pnpm run test` builds the backend TypeScript output, runs Node tests, and
-includes the frontend production-build smoke test.
+`pnpm run test` builds the backend TypeScript output and runs the default Node
+suite, including the frontend production-build smoke test. Every example goes
+through parsing, SVG rendering, and MIDI export. A fixed selection also goes
+through PNG and WAV export.
+
+`pnpm run test:examples:full` builds the backend and runs only the example
+tests, including PNG and WAV exports for every `.jpu` file in `examples/`.
+Run it before release.
 
 `pnpm run check` type-checks the TypeScript source without emitting build
 output. `pnpm run web:build` is the focused production build command for the
@@ -50,9 +57,10 @@ test in `pnpm run test`.
 `pnpm run test:coverage` generates a local HTML report at
 `coverage/index.html`. It runs the parser, renderer, player, backend, examples,
 and package tests and remaps coverage to shared source files. It intentionally
-omits the CLI integration and frontend smoke tests, so run `pnpm run test` for
-the complete suite. Coverage excludes `dist/`, `dist-web/`, and test files; it does not upload reports or enforce
-thresholds. See `docs/QUALITY.md` for the coverage policy.
+omits the CLI integration and frontend smoke tests. Run `pnpm run test` for
+those checks. Coverage excludes `dist/`, `dist-web/`, and test files. It does
+not upload reports or enforce thresholds. See `docs/QUALITY.md` for the
+coverage policy.
 
 Docs-site-specific commands live in `docs-site/docs/COMMANDS.md`.
 

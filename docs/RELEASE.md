@@ -47,11 +47,11 @@ The main automated test command is:
 pnpm run test
 ```
 
-`pnpm run test` builds the backend TypeScript output, runs all Node tests, and
-includes a frontend production-build smoke test. Type checking and the full
-docs-site checks remain separate commands; use the pre-release checklist below
-for the complete release verification set. Coverage reporting is diagnostic
-rather than a release gate; see `docs/QUALITY.md`.
+`pnpm run test` builds the backend TypeScript output and runs the default Node
+suite, including a frontend production-build smoke test. The pre-release
+checklist below adds type checking, full example exports, and docs-site
+verification. Coverage reporting is optional. See `docs/QUALITY.md` for the
+coverage policy.
 
 ## Backend CLI Package
 
@@ -127,6 +127,8 @@ Before cutting a release:
 - Run `pnpm install`.
 - Run `pnpm run check`.
 - Run `pnpm run test`.
+- Run `pnpm run test:examples:full` to check PNG and WAV exports for every
+  example score.
 - Run `pnpm run docs:verify`. The production docs build is also exercised by
   `pnpm run test`, but this command adds the structural, translation, link,
   table, CLI-example, and source-example checks.

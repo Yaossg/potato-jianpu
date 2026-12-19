@@ -50,6 +50,8 @@ pnpm run docs:examples
 
 本仓库在 `package.json` 中指定使用 `pnpm@8.10.3` 作为包管理器。
 
+`pnpm run test` 检查所有示例的解析、SVG 渲染和 MIDI 导出，并选取代表性示例测试 PNG 和 WAV 导出。发布前运行 `pnpm run test:examples:full`，对所有示例执行这两项导出测试。
+
 ### 乐谱文件头
 
 文件头只接受规定的字段，每个字段都有明确的类型。文本值使用引号，音乐默认值使用各自的值语法：
@@ -132,6 +134,10 @@ pnpm run docs:examples
 
 This repository records `pnpm@8.10.3` in `package.json` as the expected package
 manager.
+
+`pnpm run test` checks parsing, SVG rendering, and MIDI export for every
+example and tests PNG and WAV export on representative scores. Before release,
+run `pnpm run test:examples:full` to check PNG and WAV export for every example.
 
 ### Score Header
 

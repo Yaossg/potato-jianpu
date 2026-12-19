@@ -7,20 +7,27 @@ references such as `docs/ARCHITECTURE.md`, `docs/RENDERER.md`,
 
 ## Test Suite
 
-The complete test suite run by `pnpm run test` includes:
+The default suite run by `pnpm run test` covers the following areas.
 
 - parser unit tests
 - renderer SVG tests and golden snapshots
 - player melody/MIDI tests
 - backend PNG/PDF/WAV/MP3 tests
 - CLI integration tests
-- examples tests
+- example scores
 - package metadata tests
 - frontend production-build smoke test
 - frontend application wiring tests for persisted defaults, header/UI option
   combinations, clean visual exports, audio gain, and font-download retries
 - video timeline, viewport following, encoder selection, cancellation, and timestamp tests with browser I/O substitutes
 - module import boundary checks
+
+Both `pnpm run test` and `pnpm run test:coverage` check that every `.jpu` file
+in `examples/` parses without warnings, renders to SVG, and exports to MIDI.
+They also check that main melodies omit dynamic markings and hairpins. To keep
+routine runs fast, they export PNG and WAV for a fixed set of representative
+scores. Before release, run `pnpm run test:examples:full` to extend those two
+export checks to every example.
 
 The frontend smoke test builds both the browser app and the documentation site,
 then checks selected generated files and bundled behavior. It is not a
