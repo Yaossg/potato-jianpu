@@ -327,6 +327,10 @@ conservative metric rectangles; tie, hairpin, slur, ending, grace, slide, and
 trill-extension paths use geometry derived from the same renderer constants.
 The renderer does not call DOM measurement APIs.
 
+Repeated ending brackets on the same visual line share the highest position
+required by any of their spans. Their labels align with one another as well.
+Navigation marks clear the aligned brackets only where their spans overlap.
+
 Grace arcs, slide connectors, and anchored slur end curves are explicit
 connector exceptions: they may enter the clearance region around the notation
 they attach to. Their glyph, label, arrow, or platform body still occupies the

@@ -75,6 +75,19 @@ function stableItems(items: VerticalItem[]): VerticalItem[] {
   });
 }
 
+function alignEndingBrackets(endings: VerticalPlacement[]): void {
+  if (endings.length < 2 || endings.some((ending) => ending.lane > 0)) {
+    return;
+  }
+  const top = Math.max(...endings.map((ending) => ending.top));
+  for (const ending of endings) {
+    const shift = top - ending.top;
+    ending.bottom += shift;
+    ending.anchor += shift;
+    ending.top = top;
+  }
+}
+
 export function planVerticalLine(input: VerticalItem[]): VerticalLinePlan {
   const items = stableItems(input);
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -90,6 +103,7 @@ export function planVerticalLine(input: VerticalItem[]): VerticalLinePlan {
   }
 
   const placements = new Map<string, VerticalPlacement>();
+  const endings: VerticalPlacement[] = [];
   const pending = [...items];
   while (pending.length > 0) {
     const index = pending.findIndex((item) => (item.dependsOn ?? []).every((dependency) => placements.has(dependency)));
@@ -113,7 +127,7 @@ export function planVerticalLine(input: VerticalItem[]): VerticalLinePlan {
         }
       }
     }
-    placements.set(item.id, {
+    const placement = {
       id: item.id,
       band: item.band,
       x1: item.x1,
@@ -122,7 +136,15 @@ export function planVerticalLine(input: VerticalItem[]): VerticalLinePlan {
       top: bottom + item.height,
       anchor: bottom,
       lane,
-    });
+    };
+    placements.set(item.id, placement);
+    if (item.band === "ending" && !item.fixed) {
+      endings.push(placement);
+      // Navigation marks must clear the aligned brackets at their own x intervals.
+      if (pending[0]?.band !== "ending") {
+        alignEndingBrackets(endings);
+      }
+    }
   }
 
   const collisions: VerticalCollision[] = [];

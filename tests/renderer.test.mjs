@@ -1194,6 +1194,19 @@ test("renders repeated ending brackets", () => {
   assert.match(svg, /<text class="ending-label" x="\d+" y="\d+" text-anchor="start">2\.<\/text>/);
 });
 
+test("aligns ending brackets and labels above the tallest ending on each line", () => {
+  const result = parse("|: 1--- | [1] 2--- [Fine] :| [2] {1 3 5}--- :| [3] 3'--- |\n|: 1--- | [1] 5 ~5 6 5 :| [2] 1--- |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  const bracketYs = [...svg.matchAll(/<path class="ending-line" d="M[^ ]+ V([^ ]+) H/g)].map((match) => Number(match[1]));
+  const labelYs = [...svg.matchAll(/<text class="ending-label" x="[^"]+" y="([^"]+)"/g)].map((match) => Number(match[1]));
+  const [firstLineY, , , secondLineY] = bracketYs;
+  assert.deepEqual(bracketYs, [firstLineY, firstLineY, firstLineY, secondLineY, secondLineY]);
+  assert.deepEqual(labelYs, bracketYs.map((y) => y - 4));
+  assert.ok(navigationY(svg, "Fine") + 6 < labelYs[0]);
+  assert.ok(notePosition(svg, 0).y - firstLineY > notePosition(svg, 4).y - secondLineY);
+});
+
 test("renders alternate-ending slur continuations from the repeat boundary", () => {
   const result = parse("$(1 2 | [1] 3) $(:| [2] 4 5)");
   assert.equal(result.ok, true);
