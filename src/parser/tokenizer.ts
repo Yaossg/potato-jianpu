@@ -24,6 +24,7 @@ export type TokenType =
   | "higher"
   | "tie"
   | "slurStart"
+  | "tripletStart"
   | "equals"
   | "colon"
   | "lbrace"
@@ -237,6 +238,10 @@ export function tokenize(source: string): { tokens: Token[]; diagnostics: Diagno
     }
 
     const three = rest.slice(0, 3);
+    if (three === "$3(") {
+      push("tripletStart", three);
+      continue;
+    }
     if (three === ":|:") {
       push("repeatBoth", three);
       continue;

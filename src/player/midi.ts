@@ -138,20 +138,21 @@ function buildMusicTrack(melody: Melody & { volume?: number }, program: number, 
   const volume = "volume" in melody && typeof melody.volume === "number" ? melody.volume : 1;
   const events = melodyPitchSpans(melody.notes)
     .flatMap((span) => [
-      { offset: span.offset, kind: "on" as const, note: span.note, velocity: span.velocity },
-      { offset: span.offset + span.duration, kind: "off" as const, note: span.note, velocity: span.velocity },
+      { tick: Math.round(span.offset * TICKS_PER_NOTE), kind: "on" as const, note: span.note, velocity: span.velocity },
+      { tick: Math.round((span.offset + span.duration) * TICKS_PER_NOTE), kind: "off" as const, note: span.note },
     ])
-    .sort((left, right) => left.offset - right.offset || (left.kind === right.kind ? 0 : left.kind === "off" ? -1 : 1));
+    // Spans are in attack order. Stable sorting by tick releases earlier spans
+    // before a repeated attack, even when thirds sum to slightly different times.
+    .sort((left, right) => left.tick - right.tick);
   let previousTick = 0;
   for (const event of events) {
-    const tick = Math.round(event.offset * TICKS_PER_NOTE);
-    const deltaTicks = tick - previousTick;
+    const deltaTicks = event.tick - previousTick;
     if (event.kind === "on") {
       track.noteOn(deltaTicks, event.note, Math.max(0, Math.min(127, Math.round((event.velocity ?? DEFAULT_VELOCITY) * volume))));
     } else {
       track.noteOff(deltaTicks, event.note);
     }
-    previousTick = tick;
+    previousTick = event.tick;
   }
   return track.toBytes();
 }

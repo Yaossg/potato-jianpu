@@ -21,6 +21,8 @@ Notes, rests, accidentals, octave marks, chords, ties, repeat barlines, repeated
 
 The compiler first resolves the score structure into timed events. It then applies Program selection, track volume, note dynamics, and drum mapping before browser playback or audio/MIDI export receives the result.
 
+In `4/4`, the [triplet](../../syntax/rhythm/) in `$3(1/ 2/ 3/) 4 5 6` divides the first beat into three equal parts. The `4` starts on beat two in playback and in exported MIDI and audio.
+
 Lyrics render visually but do not affect playback timing.
 
 ## Ornaments

@@ -13,6 +13,7 @@ import {
   skipInitialRests,
   SYNTH_WAVEFORM,
   triangleWave,
+  trimArrangementAtNote,
   waveformForProgram,
 } from "../dist/player/index.js";
 
@@ -109,6 +110,67 @@ test("plays slurs with legato overlap without changing the rhythmic timeline", (
     [0.275, 0.275, 0.275, 0.25],
   );
   assert.notDeepEqual(exportMidiBytes(slurred.value), exportMidiBytes(plain.value));
+});
+
+test("plays triplets on the same beats with or without an explicit slur", () => {
+  for (const [source, slurred] of [["$3(1/ 2/ 3/)", false], ["$($3(1/ 2/ 3/))", true]]) {
+    const result = parse(`time: 2/4\n===\n${source} 4`);
+    assert.equal(result.ok, true);
+    const notes = compileMelody(result.value).notes;
+    assert.deepEqual(notes.map((note) => note.duration), [1 / 12, 1 / 12, 1 / 12, 1 / 4]);
+    const spans = melodyPitchSpans(notes);
+    assert.deepEqual(spans.map((span) => span.offset), [0, 1 / 12, 1 / 6, 1 / 4]);
+    const duration = slurred ? 1 / 12 + 1 / 120 : 1 / 12;
+    assert.deepEqual(spans.map((span) => span.duration), [duration, duration, 1 / 12, 1 / 4]);
+  }
+});
+
+test("uses triplet durations for chords, rests, drums, grace notes, and ties", () => {
+  const result = parse("time: 2/4\n===\n$3({1 3}/ 0/ X/) $3(4(<3)/ 5/ ~5/)");
+  assert.equal(result.ok, true);
+  const { notes } = compileMelody(result.value, 128);
+  assert.deepEqual(notes.map((note) => [note.chord, note.duration]), [
+    [[60, 64], 1 / 12], ["rest", 1 / 12], [[35], 1 / 12],
+    [[64], 1 / 48], [[65], 1 / 16], [[67], 1 / 6],
+  ]);
+});
+
+test("keeps consecutive eighth and quarter triplets on the MIDI tick grid", () => {
+  const result = parse("$3(1/ 2/ 3/) $3(4/ 5/ 6/) $3(1 2 3) | 4---");
+  assert.equal(result.ok, true);
+  const events = midiNoteEvents(exportMidiBytes(result.value));
+  assert.deepEqual(events.filter((event) => event.type === "on").map((event) => event.tick),
+    [0, 32, 64, 96, 128, 160, 192, 256, 320, 384]);
+  assert.deepEqual(events.filter((event) => event.type === "off").map((event) => event.tick),
+    [32, 64, 96, 128, 160, 192, 256, 320, 384, 768]);
+});
+
+test("releases a sustained triplet chord pitch before its next MIDI attack", () => {
+  const result = parse("$3(1/ 1/ {1 3}(tr)/) 1 1 1");
+  assert.equal(result.ok, true);
+  const events = midiNoteEvents(exportMidiBytes(result.value));
+  const repeated = events.filter((event) => event.tick === 96 && event.note === 60);
+  assert.deepEqual(repeated.map((event) => event.type), ["off", "on"]);
+});
+
+test("starts both tracks at the same beat when clicking after two triplets", () => {
+  const result = parse("T1: $3(1/ 2/ 3/) $3(4/ 5/ 6/) 7 1\nT2: 1 2 3 4");
+  assert.equal(result.ok, true);
+  const arrangement = compileArrangement(result.value);
+  for (const index of [6, 10]) {
+    const { tracks } = trimArrangementAtNote(arrangement, index);
+    assert.deepEqual(tracks.map((track) => track.notes.map((note) => note.index)), [[6, 7], [10, 11]]);
+  }
+});
+
+test("applies dynamics on a tied segment after a jump to a triplet boundary", () => {
+  const result = parse(`time: 2/4
+===
+T1: 1 2 | [Segno] 3 4 [Fine] | 5 6 [D.S.]
+T2: $3(1/ 2/ 3/) $3(4/ 5/ 6/) | ~p 6 7 | f 5 4`);
+  assert.equal(result.ok, true);
+  const notes = compileArrangement(result.value).tracks[1].notes;
+  assert.deepEqual(notes.filter((note) => note.chord[0] === 71).map((note) => note.velocity), [49, 49]);
 });
 
 test("extends fermata notes, chords, rests, drums, and tied segments", () => {

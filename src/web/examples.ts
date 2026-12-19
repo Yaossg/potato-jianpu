@@ -2,7 +2,7 @@ import { assertParsed } from "../parser/index.js";
 import { translate, type Language } from "./i18n.js";
 
 const categoryFiles = {
-  exampleBasics: ["scale", "6-8-example", "drums"],
+  exampleBasics: ["scale", "6-8-example", "triplets", "drums"],
   exampleClassics: ["twinkle", "happy-birthday", "jingle-bells", "ode-to-joy", "edelweiss", "canon"],
   exampleSongs: [
     "the-same-song", "singing-and-smiling", "lake-baikal", "vivalavida",

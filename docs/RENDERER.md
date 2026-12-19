@@ -554,12 +554,23 @@ Dots render as dots to the right of the note.
 
 Dashes render as horizontal extension lines to the right of the note.
 
-Underline length is shortened at beat boundaries, before a following note that
-has no underline, and at the end of every measure. Otherwise adjacent
-underlined notes inside the same beat use touching line endpoints so their
-underlines appear continuous. The renderer uses
-`actualNotePerBeat(timeSignature)` from the core model to decide whether a note
-ends on a beat boundary.
+Underlines stop at beat and measure boundaries. Inside a group, each level
+shared by adjacent notes extends to the next underline's starting position,
+including when voice alignment or justification spreads the notes apart.
+Unshared levels stay short. Beat boundaries use `actualNotePerBeat(timeSignature)`
+and a small tolerance for fractional durations.
+
+### Triplets
+
+Each `Measure.triplets` span forms its own group for underlines and single-voice
+justification. The original slashes, dots, and dashes determine the visible
+duration marks. Simultaneous voices use the scaled `duration.value` for alignment.
+A note with dashes divides that duration evenly among the note and its dashes.
+
+The renderer draws a numbered arc for each triplet using the counted slur
+geometry below. It reserves space for the centered `3` and for any nested or
+enclosing slurs. The arc exists only during layout, leaving `Document.slurs`
+available for explicit legato marks.
 
 ### Bars
 

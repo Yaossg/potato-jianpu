@@ -46,6 +46,8 @@ const HAIRPIN_DEFAULT_DELTA = 24;
 const TRILL_SEGMENT_DURATION = 1 / 32;
 const FERMATA_DURATION_FACTOR = 1.5;
 const SLUR_OVERLAP_RATIO = 0.1;
+// Tracks can reach the same beat by summing different subdivisions, including thirds.
+const TIME_EPSILON = 1e-9;
 
 function assertProgram(program: number) {
   if (!Number.isInteger(program) || program < MIN_PROGRAM || program > MAX_PROGRAM) {
@@ -613,7 +615,7 @@ function arrangementNavigationWindows(measures: Measure[]): PlaybackWindow[] | u
   for (const measure of path) {
     const position = positions.get(measure)!;
     const previous = windows.at(-1);
-    if (previous && Math.abs(previous.end - position.start) < 1e-9) {
+    if (previous && Math.abs(previous.end - position.start) < TIME_EPSILON) {
       previous.end = position.end;
     } else {
       windows.push({ ...position });
@@ -641,7 +643,7 @@ function slicePlaybackWindows(
     for (const [index, note] of originalNotes.entries()) {
       const end = offset + note.duration;
       const duration = Math.min(end, window.end) - Math.max(offset, window.start);
-      if (duration > 1e-9) {
+      if (duration > TIME_EPSILON) {
         mappedIndices.set(index, notes.length);
         const clipped = { ...note, duration };
         if (mappedIndices.size === 1) delete clipped.sustained;
@@ -658,14 +660,18 @@ function slicePlaybackWindows(
       }
       if (indices.length > 0) {
         sourceGroups.push({ ...group, startIndex: indices[0]!, endIndex: indices.at(-1)! });
-      } else if (group.startIndex > group.endIndex && group.offset >= window.start && group.offset < window.end) {
+      } else if (
+        group.startIndex > group.endIndex &&
+        group.offset >= window.start - TIME_EPSILON &&
+        group.offset < window.end - TIME_EPSILON
+      ) {
         // Dynamics written on a tied segment still affect following attacks.
         sourceGroups.push({ ...group, startIndex: notes.length, endIndex: notes.length - 1 });
       }
     }
     if (Number.isFinite(window.end)) {
       const gap = window.end - window.start - includedDuration;
-      if (gap > 1e-9) notes.push({ chord: "rest", duration: gap, index: -1 });
+      if (gap > TIME_EPSILON) notes.push({ chord: "rest", duration: gap, index: -1 });
     }
   }
   return { notes, sourceGroups };
@@ -715,7 +721,7 @@ export function compileArrangement(document: Document, program = 0): Arrangement
     const trackProgram = programForTrack(document, segment.name, defaultProgram);
     const gap = segment.start - noteDuration(compileMeasures(document, measures, trackProgram, { navigation: false }).notes);
     const firstMeasure = segment.measures[0];
-    if (gap > 1e-9 && firstMeasure) {
+    if (gap > TIME_EPSILON && firstMeasure) {
       measures.push(restMeasure(gap, firstMeasure.range));
     }
     measures.push(...segment.measures);
@@ -754,11 +760,11 @@ function trimNotesAt(notes: MelodyNote[], offset: number): MelodyNote[] {
   let elapsed = 0;
   for (const note of notes) {
     const end = elapsed + note.duration;
-    if (end <= offset) {
+    if (end <= offset + TIME_EPSILON) {
       elapsed = end;
       continue;
     }
-    trimmed.push(elapsed < offset ? { ...note, duration: end - offset } : note);
+    trimmed.push(elapsed < offset - TIME_EPSILON ? { ...note, duration: end - offset } : note);
     elapsed = end;
   }
   return trimmed;

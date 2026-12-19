@@ -56,6 +56,12 @@ Durations are represented in whole-note units:
 - half note: `0.5`
 - whole note: `1`
 
+The parser scales each triplet member to two thirds of its written duration
+before the player handles ties and ornaments. In `$3(1/ 2/ 3/)`, each note
+lasts `1/12` of a whole note, or 32 MIDI ticks at 96 ticks per quarter note.
+The group fills one quarter note. An explicit slur such as `$($3(1/ 2/ 3/))`
+adds legato overlap while preserving those onset times.
+
 `index` is the parsed note index from the core document. The frontend uses this
 for playback highlighting.
 
@@ -492,6 +498,10 @@ MIDI writer constants:
 - format: `1`
 - ticks per quarter note: `96`
 - default velocity: `64`
+
+The writer rounds absolute event times to ticks before sorting them. Events
+on the same tick retain the order of their pitch spans, so a sustained pitch
+ends before its next attack even after triplets and ornaments.
 
 For an unlabeled score, the writer creates two tracks:
 

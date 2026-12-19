@@ -564,6 +564,20 @@ test("renders a note count including endpoints in a gap on a counted slur platfo
   assert.notEqual(nestedCounts[0].y, nestedCounts[1].y);
 });
 
+test("centers the triplet number below an enclosing slur on the same notes", () => {
+  const result = parse("$($3(1/ 2/ 3/)) 4 5 6 |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  const paths = slurPaths(svg);
+  const labels = slurCounts(svg);
+  assert.equal(paths.length, 2);
+  assert.deepEqual(labels.map(({ count }) => count), [3]);
+  assert.equal(labels[0].x, noteX(svg, 1));
+  const outer = paths.find((path) => !path.includes(" M"));
+  assert.ok(outer);
+  assert.ok(Math.min(...pathYValues(outer)) < labels[0].y);
+});
+
 test("keeps a slur on its source line when the group moves to a new page", () => {
   const result = parse("$(1 2 | 3 4 | 5 6 | 7 1')");
   assert.equal(result.ok, true);
@@ -1616,6 +1630,43 @@ test("aligns notes across simultaneous tracks by rhythmic position", () => {
   assert.equal(dashCenterX(svg, 10), noteX(svg, 5));
   assert.equal(noteX(svg, 11), noteX(svg, 6));
   assert.equal(dashCenterX(svg, 11), noteX(svg, 7));
+});
+
+test("joins underlines within each triplet and aligns successive groups with quarter notes", () => {
+  const result = parse("T1: $3(1/ 2/ 3/) $3(4/ 5/ 6/) $3(7/ 1/ 2/) 3 |\nT2: 1 2 3 4 |");
+  assert.equal(result.ok, true);
+  for (const justifyMode of ["none", "all"]) {
+    const svg = renderSvg(result.value, { pageWidth: 520, justifyMode });
+    assert.deepEqual(slurCounts(svg).map(({ count }) => count), [3, 3, 3]);
+    for (let beat = 0; beat < 4; beat += 1) {
+      assert.equal(noteX(svg, beat * 3), noteX(svg, 10 + beat));
+    }
+    const underlines = [...svg.matchAll(/<line class="underline" x1="([^"]+)" y1="[^"]+" x2="([^"]+)"/g)];
+    assert.equal(underlines.length, 9);
+    for (let i = 1; i < underlines.length; i += 1) {
+      const gap = Number(underlines[i][1]) - Number(underlines[i - 1][2]);
+      assert.ok(i % 3 === 0 ? gap > 0 : Math.abs(gap) < 1e-9, `gap before note ${i} in ${justifyMode}`);
+    }
+  }
+});
+
+test("only joins shared underline levels when another voice stretches a beat", () => {
+  const result = parse("T1: 1// 2/ 3// 4 5 6\nT2: $3(1/ 2/ 3/) 2 3 4");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value, { pageWidth: 520, justifyMode: "all" });
+  const [first, second, next] = [...svg.matchAll(/<line class="underline" x1="([^"]+)" y1="[^"]+" x2="([^"]+)"/g)];
+  assert.equal(first[2], next[1]);
+  assert.equal(Number(second[2]) - Number(second[1]), 20);
+});
+
+test("aligns half-note triplet dashes with quarter-note triplets in another voice", () => {
+  const result = parse("T1: $3(1- 2- 3-) |\nT2: $3(1 2 3) $3(4 5 6) |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal(noteX(svg, i), noteX(svg, 3 + 2 * i));
+    assert.ok(Math.abs(dashCenterX(svg, i) - noteX(svg, 4 + 2 * i)) < 1e-9);
+  }
 });
 
 test("aligns differing simultaneous track rhythms when beat boundaries match", () => {

@@ -19,6 +19,7 @@ import {
   type ScoreLine,
   type Slur,
   type SourceRange,
+  type Triplet,
 } from "../core/index.js";
 import { applyHeaderProperty, createDefaultHeader, isLyricLabel, isMelodicScoreTrackLabel, isPercussionTrackLabel, type HeaderValue } from "./header.js";
 import { tokenize, type Token, type TokenType } from "./tokenizer.js";
@@ -34,7 +35,7 @@ type ResolvedTieTarget =
 
 type EndingBlock = { endings: number[]; startIndex: number; endIndex: number };
 type ActiveHairpin = { kind: HairpinKind; range: SourceRange };
-type ActiveSlur = { range: SourceRange; notes: Note[]; continuationBoundary?: SourceRange };
+type ActiveSpan = { start: Token; notes: Note[]; continuationBoundary?: SourceRange };
 type DynamicHairpinSpan = { kind: HairpinKind; start: Note; end: Note };
 type NotePrefixes = { velocity?: number; hairpinStart?: HairpinKind; hairpinEnd?: HairpinKind };
 type BracketMark =
@@ -152,7 +153,7 @@ class Parser {
   private noteIndex = 0;
   private activeEndings = new Map<string, number[] | undefined>();
   private activeHairpins = new Map<string, ActiveHairpin>();
-  private activeSlurs = new Map<string, ActiveSlur[]>();
+  private activeSpans = new Map<string, ActiveSpan[]>();
   private slurs: Slur[] = [];
   private labeledScoreMode = false;
 
@@ -582,6 +583,10 @@ class Parser {
     const start = this.current().range;
     const octavePrefix = this.parseOptionalMeasureOctave();
     const notes: Note[] = [];
+    const triplets: Triplet[] = [];
+    // Slurs and triplets share ')' and close in reverse opening order.
+    const spans = this.activeSpans.get(trackKey) ?? [];
+    this.activeSpans.set(trackKey, spans);
     while (
       !this.at("bar") &&
       !this.at("repeatEnd") &&
@@ -591,23 +596,31 @@ class Parser {
       !this.at("newline") &&
       !this.at("eof")
     ) {
-      if (!this.isDurableNoteStart()) {
-        this.parseUnexpectedScoreToken();
-        continue;
-      }
-      const slurStarts: Token[] = [];
-      while (this.isSlurStart()) {
-        slurStarts.push(this.current());
+      const starts: Token[] = [];
+      while (this.at("slurStart") || this.at("tripletStart")) {
+        starts.push(this.current());
         this.index += 1;
       }
-      if (slurStarts.length > 0 && (this.at("repeatEnd") || this.at("repeatBoth"))) {
-        this.openSlurContinuations(trackKey, slurStarts, this.current().range);
+      if (starts.length > 0 && (this.at("repeatEnd") || this.at("repeatBoth"))) {
+        for (const token of starts) {
+          if (token.type === "tripletStart") {
+            this.error("A triplet cannot continue across a repeat boundary.", token.range);
+          } else {
+            spans.push({ start: token, notes: [], continuationBoundary: this.current().range });
+          }
+        }
         break;
       }
-      if (slurStarts.length > 0 && !this.isDurableNoteStart()) {
-        for (const startToken of slurStarts) {
-          this.error(`Slur start '${startToken.text}' must be followed by a note on the same source line.`, startToken.range);
+      if (!this.isDurableNoteStart()) {
+        if (starts.length === 0) {
+          this.parseUnexpectedScoreToken();
+          continue;
         }
+        for (const token of starts) {
+          const kind = token.type === "tripletStart" ? "Triplet" : "Slur";
+          this.error(`${kind} start '${token.text}' must be followed by a note on the same source line.`, token.range);
+        }
+        this.match("rparen");
         continue;
       }
       const prefixes = this.parseDurablePrefixes(trackKey);
@@ -617,17 +630,46 @@ class Parser {
       }
       const note = this.parseDurableNote(octavePrefix, prefixes);
       notes.push(note);
-      this.recordSlurNote(trackKey, note, slurStarts);
+      for (const token of starts) {
+        if (token.type === "tripletStart" && spans.some((span) => span.start.type === "tripletStart")) {
+          this.error("Triplets cannot be nested.", token.range);
+        }
+        spans.push({ start: token, notes: [] });
+      }
+      for (const span of spans) {
+        span.notes.push(note);
+      }
       while (this.at("rparen")) {
-        this.closeSlur(trackKey, note, this.current());
+        const span = spans.pop();
+        if (!span) {
+          this.error("Unexpected ')' without matching slur start '$(' or triplet start '$3('.");
+        } else if (span.start.type === "tripletStart") {
+          this.closeTriplet(span, this.current(), triplets);
+        } else {
+          this.closeSlur(trackKey, span, note, this.current());
+        }
         this.index += 1;
       }
     }
-    if (notes.length === 0) {
+    const unclosed = spans.findIndex((span) => span.start.type === "tripletStart");
+    if (unclosed >= 0) {
+      this.error("Unclosed triplet. Expected ')' within the same measure.", spans[unclosed]!.start.range);
+      spans.splice(unclosed);
+    }
+    const last = notes.at(-1);
+    if (!last) {
       return null;
     }
-    const end = notes.at(-1)?.range ?? start;
-    return { notes, range: mergeRange(start, end), repeatStart, ending, navigationBefore };
+    const lastTriplet = triplets.at(-1);
+    const end = lastTriplet?.endNoteIndex === last.index ? lastTriplet.range : last.range;
+    return {
+      notes,
+      ...(triplets.length ? { triplets } : {}),
+      range: mergeRange(start, end),
+      repeatStart,
+      ending,
+      navigationBefore,
+    };
   }
 
   private parseMeasurePrefix(inheritedEnding: number[] | undefined): MeasurePrefix {
@@ -729,23 +771,7 @@ class Parser {
   }
 
   private isDurableNoteStart(): boolean {
-    if (this.isSlurStart()) {
-      return true;
-    }
-    if (this.isHairpinToken()) {
-      return true;
-    }
-    if (this.at("tie")) {
-      return true;
-    }
-    if (this.at("velocity")) {
-      return true;
-    }
-    return this.isGeneralNoteStart();
-  }
-
-  private isSlurStart(): boolean {
-    return this.at("slurStart");
+    return this.isHairpinToken() || this.isDurableNoteCoreStart();
   }
 
   private isDurableNoteCoreStart(): boolean {
@@ -1083,7 +1109,7 @@ class Parser {
       return;
     }
     if (this.at("rparen")) {
-      this.error("Unexpected ')' without matching slur or ornament start.");
+      this.error("Unexpected ')' without matching slur, triplet or ornament start.");
       this.index += 1;
       return;
     }
@@ -1115,50 +1141,30 @@ class Parser {
     }
   }
 
-  private recordSlurNote(trackKey: string, note: Note, starts: Token[]) {
-    const stack = this.activeSlurs.get(trackKey) ?? [];
-    for (const active of stack) {
-      active.notes.push(note);
-    }
-    for (const start of starts) {
-      stack.push({
-        range: start.range,
-        notes: [note],
-      });
-    }
-    if (stack.length > 0) {
-      this.activeSlurs.set(trackKey, stack);
-    }
-  }
-
-  private openSlurContinuations(trackKey: string, starts: Token[], boundary: SourceRange) {
-    const stack = this.activeSlurs.get(trackKey) ?? [];
-    for (const start of starts) {
-      stack.push({
-        range: start.range,
-        notes: [],
-        continuationBoundary: boundary,
-      });
-    }
-    this.activeSlurs.set(trackKey, stack);
-  }
-
-  private closeSlur(trackKey: string, endNote: Note, close: Token) {
-    const stack = this.activeSlurs.get(trackKey);
-    const active = stack?.pop();
-    if (!active) {
-      this.error("Unexpected ')' without matching slur start '$('.", close.range);
+  private closeTriplet({ start, notes }: ActiveSpan, close: Token, triplets: Triplet[]) {
+    const range = mergeRange(start.range, close.range);
+    if (notes.length !== 3) {
+      this.error("A triplet must contain exactly three notes, chords, rests or drum notes.", range);
       return;
     }
-    if (stack?.length === 0) {
-      this.activeSlurs.delete(trackKey);
+    const first = notes[0]!;
+    const mismatch = notes.find((note) => note.duration.value !== first.duration.value);
+    if (mismatch) {
+      this.error("All three items in a triplet must have the same written duration.", mismatch.range);
+      return;
     }
+    for (const note of notes) {
+      note.duration.value *= 2 / 3;
+    }
+    triplets.push({ startNoteIndex: first.index, endNoteIndex: notes[2]!.index, range });
+  }
 
-    const range = mergeRange(active.range, close.range);
+  private closeSlur(trackKey: string, active: ActiveSpan, endNote: Note, close: Token) {
+    const range = mergeRange(active.start.range, close.range);
     const startNote = active.notes[0];
     let valid = true;
     if (!startNote || startNote.kind !== "pitch") {
-      this.error("Slur must start on a pitch note or chord.", startNote?.range ?? active.range);
+      this.error("Slur must start on a pitch note or chord.", startNote?.range ?? active.start.range);
       valid = false;
     }
     if (endNote.kind !== "pitch") {
@@ -1202,9 +1208,9 @@ class Parser {
   }
 
   private validateIncompleteSlurs() {
-    for (const stack of this.activeSlurs.values()) {
+    for (const stack of this.activeSpans.values()) {
       for (const active of stack) {
-        this.error("Unclosed slur; expected ')' after the final note.", active.range);
+        this.error("Unclosed slur; expected ')' after the final note.", active.start.range);
       }
     }
   }

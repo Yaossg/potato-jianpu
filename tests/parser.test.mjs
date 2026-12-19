@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parse } from "../dist/parser/index.js";
+import { parse, tokenize } from "../dist/parser/index.js";
 
 test("parses a header and unspaced score", () => {
   const result = parse(`title: "Twinkle"\nkey: D\ntime: 4/4\ntempo: 180\n===\n1155|665-|\n`);
@@ -464,6 +464,76 @@ test("parses manual page breaks before score lines", () => {
   assert.equal(result.value.score.length, 2);
   assert.equal(result.value.score[0].pageBreakBefore, undefined);
   assert.equal(result.value.score[1].pageBreakBefore, true);
+});
+
+test("recognizes only the contiguous triplet opener and keeps pitch 3 ornaments distinct", () => {
+  const { tokens } = tokenize("$3(123)3(^)");
+  assert.deepEqual(tokens.map(({ type }) => type), [
+    "tripletStart", "note", "note", "note", "rparen", "note", "lparen", "caret", "rparen", "eof",
+  ]);
+  for (const invalid of ["$ 3(123)", "$3 (123)", "$$(123)", "$5(12345)"]) {
+    assert.equal(parse(invalid).ok, false, invalid);
+  }
+});
+
+test("scales triplet durations while preserving written marks, source spans and note indexes", () => {
+  const source = "$3(1/2/3/)5$3(432)|1---";
+  const result = parse(source);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.value.slurs, []);
+  const [first, second] = result.value.score[0].measures;
+  assert.deepEqual(first.triplets.map(({ startNoteIndex, endNoteIndex, range }) =>
+    [startNoteIndex, endNoteIndex, source.slice(range.start.offset, range.end.offset)]), [
+    [0, 2, "$3(1/2/3/)"], [4, 6, "$3(432)"],
+  ]);
+  assert.equal(first.range.end.offset, source.indexOf("|"));
+  assert.deepEqual(first.notes.map((note) => note.duration.value), [1 / 12, 1 / 12, 1 / 12, 1 / 4, 1 / 6, 1 / 6, 1 / 6]);
+  assert.deepEqual(first.notes.map((note) => note.duration.halves), [1, 1, 1, 0, 0, 0, 0]);
+  assert.equal(second.triplets, undefined);
+  assert.equal(second.notes[0].index, 7);
+});
+
+test("counts chords, rests and drum notes as one triplet member each", () => {
+  const result = parse("time: 6/8\n===\nT1: $3(0/. {1 3}/. 5/.) 1.\nP1: $3(X X 0) X");
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.diagnostics, []);
+  const [melody, percussion] = result.value.score.map((line) => line.measures[0]);
+  assert.deepEqual(melody.notes.slice(0, 3).map(({ duration }) => [duration.dots, duration.value]), [
+    [1, 1 / 8], [1, 1 / 8], [1, 1 / 8],
+  ]);
+  assert.equal(percussion.triplets[0].startNoteIndex, 4);
+  assert.equal(percussion.triplets[0].endNoteIndex, 6);
+});
+
+test("closes nested slurs and triplets in reverse order around ornamented and tied notes", () => {
+  const result = parse("$($3(p1(^)/ 2/ 3/) 4) $3($(5 ~5) 6)");
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.diagnostics, []);
+  const measure = result.value.score[0].measures[0];
+  assert.deepEqual(measure.triplets.map((span) => [span.startNoteIndex, span.endNoteIndex]), [[0, 2], [4, 6]]);
+  assert.deepEqual(result.value.slurs.map((span) => [span.startNoteIndex, span.endNoteIndex]), [[0, 3], [4, 5]]);
+  assert.equal(measure.notes[0].ornament.kind, "mordent");
+  assert.equal(measure.notes[0].velocity, 49);
+  assert.equal(measure.notes[5].tie, true);
+});
+
+test("diagnoses incorrect triplet membership, nesting and measure boundaries", () => {
+  for (const [source, expected] of [
+    ["$3()", /Triplet start/],
+    ["$3(1 2)", /exactly three/],
+    ["$3(1 2 3 4)", /exactly three/],
+    ["$3(1/ 2/ 3) 4 5 6", /same written duration/],
+    ["$3(1 $3(2 3 4) 5)", /cannot be nested/],
+    ["$3(1 2 3", /Unclosed triplet/],
+    ["$3(1 2 | 3)", /within the same measure/],
+    ["$3(1 2\n3)", /within the same measure/],
+    ["1 $3(:|", /repeat boundary/],
+  ]) {
+    const result = parse(source);
+    assert.equal(result.ok, false, source);
+    assert.match(result.diagnostics.find((item) => item.severity === "error").message, expected, source);
+  }
 });
 
 test("parses slurs as document-level track spans", () => {

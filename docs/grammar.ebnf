@@ -53,9 +53,12 @@ navigation_after = "[", navigation_instruction, "]" ;
 navigation_target = "Segno" | "Coda" ;
 navigation_instruction = "Fine" | "D.C." | "D.S." | "To Coda" ;
 
-measure = [ octave ], { slur_open }, durable_note, { slur_open | slur_close | durable_note } ;
+measure = [ octave ], { slur_open }, ( durable_note | triplet ), { slur_open | slur_close | durable_note | triplet } ;
 octave = LOWER, { LOWER } | HIGHER, { HIGHER } ;
 
+(* A triplet has three equal written durations within one measure.
+   Slurs inside the group must close before the triplet closes. *)
+triplet = TRIPLET_START, { slur_open }, durable_note, { slur_close }, { slur_open }, durable_note, { slur_close }, { slur_open }, durable_note, { slur_close }, RPAREN ;
 slur_open = SLUR_START ;
 slur_continuation = slur_open ;
 slur_close = RPAREN ;
@@ -126,6 +129,7 @@ LOWER = "," ;
 HIGHER = "'" ;
 TIE = "~" ;
 SLUR_START = "$(" ;
+TRIPLET_START = "$3(" ;
 VELOCITY = "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff" ;
 CRESCENDO = "<" ;
 DIMINUENDO = ">" ;

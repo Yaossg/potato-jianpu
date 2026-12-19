@@ -1,12 +1,13 @@
 ---
 title: Rhythm
-description: Use dashes, slashes, and dots to write note durations.
+description: Write note durations, triplets, ties, and slurs.
 docId: syntax-rhythm
 sectionIds:
   - plain-notes
   - dash-durations
   - slash-and-dot-durations
   - duration-table
+  - triplets
   - ties
   - slurs
   - diagnostics
@@ -105,6 +106,37 @@ Dash duration marks and slash duration marks are separate duration forms. Do not
 | `1/.` | dotted eighth note |
 
 Duration marks belong to the note, rest, drum note, or chord immediately before them. A stray duration mark without a preceding item is invalid.
+
+## Triplets
+
+Write `$3(` without spaces and close the group with `)`. Three notes of equal written duration fit into the time of two. The score shows a `3` above the group. Measure checks and playback count each note at two thirds of its written duration.
+
+In the first measure below, `$3(1/ 2/ 3/)` fills beat one, `5` lands on beat two, and `$3(4 3 2)` fills beats three and four.
+
+<JianpuSource
+  title="Eighth-note and quarter-note triplets"
+  source={`time: 4/4
+===
+$3(1/ 2/ 3/) 5 $3(4 3 2) | 1---`}
+/>
+
+<ScorePreview
+  title="Triplets spanning one beat and two beats"
+  source={`time: 4/4
+===
+$3(1/ 2/ 3/) 5 $3(4 3 2) | 1---`}
+/>
+
+Each chord, rest, or drum note counts as one of the three items. In `$3({1 3}/ 0/ 5/)`, the rest takes the middle third of the beat. Keep the whole triplet in one measure on one source line. Triplets cannot contain other triplets.
+
+Duration marks, dynamics, ornaments, and ties follow their usual rules. A triplet alone adds no legato. To play legato, put a slur around the triplet as in `$($3(1/ 2/ 3/))`, or inside it as in `$3($(1/ 2/) 3/)`.
+
+<JianpuExample
+  title="Unequal durations in a triplet"
+  status="invalid"
+  description="Change 3 to 3/ inside the triplet so all three notes are eighth notes."
+  source={`$3(1/ 2/ 3) 4 5 6`}
+/>
 
 ## Ties
 

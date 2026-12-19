@@ -32,6 +32,7 @@ version labels to the example buttons.
 | `twinkle.jpu` | Compact notation, dashes, and a traditional melody header |
 | `ode-to-joy.jpu` | Two-voice score in F major with Chinese lyrics, slurs, ties, and a repeat |
 | `6-8-example.jpu` | 6/8 example with 16th notes side by side |
+| `triplets.jpu` | Eighth-note and quarter-note triplets over a steady bass pulse |
 | `drums.jpu` | Drum-note syntax and short durations |
 | `jingle-bells.jpu` | Song example with dotted/slashed rhythms |
 | `happy-birthday.jpu` | 3/4 example with compact rests |

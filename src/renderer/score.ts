@@ -63,11 +63,16 @@ interface SlurLineSegment {
   endOutset?: number;
 }
 
+interface UnderlineJoin {
+  x: number;
+  levels: number;
+}
+
 interface LineEntry {
   note: Note;
   x: number;
   y: number;
-  full: boolean;
+  underlineJoin?: UnderlineJoin;
   dashAnchors: number[];
   ornamentEndX: number;
 }
@@ -157,10 +162,12 @@ function renderGracePitches(note: PitchNote, x: number, y: number): string {
       range: pitch.range,
     };
     const groupX = centerX - pitchOffset * scale;
-    const endsGraceGroup = index === grace.pitches.length - 1;
+    const underlineJoin = index === grace.pitches.length - 1
+      ? undefined
+      : { x: DIMENSIONS.underlineXEndOffset + pitchOffset, levels: graceHalves };
     const noteParts = [
       renderPitchNote(graceNote, 0, 0),
-      renderDuration(graceNote, 0, 0, endsGraceGroup, []),
+      renderDuration(graceNote, 0, 0, [], underlineJoin),
     ];
     const underlineBottomOffset =
       DIMENSIONS.octaveDotBelowOffset + (graceHalves - 1) * DIMENSIONS.underlineSpacing + DIMENSIONS.underlineSpacing / 4;
@@ -252,15 +259,15 @@ function renderOrnament(note: Note, x: number, y: number, ornamentEndX: number, 
   return `${glyph}${extension}`;
 }
 
-function renderDuration(note: Note, x: number, y: number, full: boolean, dashAnchors: number[]): string {
+function renderDuration(note: Note, x: number, y: number, dashAnchors: number[], join?: UnderlineJoin): string {
   const parts: string[] = [];
   const maxOffset = note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0;
   const ornamentOffset = ornamentRightWidthOf(note);
   for (let i = 0; i < note.duration.halves; i += 1) {
     const underlineY = y + DIMENSIONS.octaveDotBelowOffset + i * DIMENSIONS.underlineSpacing;
-    const x2 = (full ? 10 : DIMENSIONS.underlineXEndOffset + note.duration.dots * DIMENSIONS.dotSpacing) + maxOffset;
+    const x2 = join && i < join.levels ? join.x : x + 10 + maxOffset;
     parts.push(
-      `<line class="underline" x1="${x + DIMENSIONS.underlineXStart}" y1="${underlineY}" x2="${x + x2}" y2="${underlineY}"/>`,
+      `<line class="underline" x1="${x + DIMENSIONS.underlineXStart}" y1="${underlineY}" x2="${x2}" y2="${underlineY}"/>`,
     );
   }
   for (let i = 0; i < note.duration.dots; i += 1) {
@@ -517,11 +524,22 @@ function renderFine(x: number, baselineY: number): string {
   return `<text class="navigation-target navigation-target-text" x="${x}" y="${baselineY}" text-anchor="middle">Fine</text>`;
 }
 
-function measureFullness(measure: Measure, unit: number): boolean[] {
+function rhythmicGroupEnds(measure: Measure, unit: number): boolean[] {
   let duration = 0;
-  return measure.notes.map((note) => {
+  let tripletIndex = 0;
+  return measure.notes.map((note, index) => {
     duration += note.duration.value;
-    return Math.abs(duration % unit) < 1e-9;
+    const triplet = measure.triplets?.[tripletIndex];
+    if (triplet) {
+      // Keep all three underlines joined even when a beat falls inside the group.
+      if (note.index === triplet.endNoteIndex) {
+        tripletIndex += 1;
+        return true;
+      }
+      if (note.index >= triplet.startNoteIndex) return false;
+      if (measure.notes[index + 1]?.index === triplet.startNoteIndex) return true;
+    }
+    return Math.abs(duration - Math.round(duration / unit) * unit) < 1e-9;
   });
 }
 
@@ -642,19 +660,34 @@ function effectiveTrackLabel(line: ScoreLine): string {
   return line.label ?? "T1";
 }
 
-function slurLaneMap(document: Document, notesByLine: Map<ScoreLine, Note[]>): Map<Slur, number> {
+function notationArcs(document: Document): Slur[] {
+  // Use counted slur geometry for triplets without adding legato to playback.
+  const arcs = [...document.slurs];
+  for (const line of document.score) {
+    for (const measure of line.measures) {
+      for (const triplet of measure.triplets ?? []) {
+        arcs.push({ ...triplet, track: effectiveTrackLabel(line), placement: "auto", noteCount: 3 });
+      }
+    }
+  }
+  return arcs;
+}
+
+function slurLaneMap(arcs: Slur[], notesByLine: Map<ScoreLine, Note[]>): Map<Slur, number> {
   const lanes = new Map<Slur, number>();
   const trackNotes = new Map<string, Note[]>();
-  for (const line of document.score) {
+  for (const [line, notes] of notesByLine) {
     const label = effectiveTrackLabel(line);
     if (!trackNotes.has(label)) {
-      trackNotes.set(label, notesByLine.get(line) ?? notesInLine(line));
+      trackNotes.set(label, notes);
     }
   }
 
   const slursByTrack = new Map<string, Slur[]>();
-  for (const slur of document.slurs) {
-    slursByTrack.set(slur.track, [...(slursByTrack.get(slur.track) ?? []), slur]);
+  for (const slur of arcs) {
+    const trackSlurs = slursByTrack.get(slur.track) ?? [];
+    trackSlurs.push(slur);
+    slursByTrack.set(slur.track, trackSlurs);
   }
   for (const [track, slurs] of slursByTrack) {
     const notes = trackNotes.get(track) ?? [];
@@ -708,7 +741,7 @@ function slurLaneMap(document: Document, notesByLine: Map<ScoreLine, Note[]>): M
 }
 
 function projectSlursToLine(
-  document: Document,
+  arcs: Slur[],
   layout: LineLayout,
   notesByLine: Map<ScoreLine, Note[]>,
   lanes: Map<Slur, number>,
@@ -724,7 +757,7 @@ function projectSlursToLine(
   const last = Math.max(...lineNotes.map((note) => ordinal.get(note.index) ?? Number.NEGATIVE_INFINITY));
   const lineNoteIndexes = new Set(lineNotes.map((note) => note.index));
 
-  return document.slurs.flatMap((slur): SlurLineSegment[] => {
+  return arcs.flatMap((slur): SlurLineSegment[] => {
     if (slur.track !== effectiveTrackLabel(layout.line)) {
       return [];
     }
@@ -1187,7 +1220,7 @@ function renderLine(
   }
   for (const [measureIndex, measureLayout] of layout.measures.entries()) {
     const xOffset = measureXOffset(layout.measures, measureIndex);
-    const fullness = measureFullness(measureLayout.measure, unit);
+    const groupEnds = rhythmicGroupEnds(measureLayout.measure, unit);
     const previousMeasure = layout.measures[measureIndex - 1]?.measure;
     const nextMeasure = layout.measures[measureIndex + 1]?.measure;
     const naturalBarX = xOffset + measureLayout.width - measureLayout.rightPadding - DIMENSIONS.repeatRightPadding + 12;
@@ -1246,10 +1279,8 @@ function renderLine(
       parts.push(renderRepeatStart(startX, lineY + layout.maxPaddingUp + DIMENSIONS.noteBottomPadding));
     }
     let groupStartX: number | null = null;
-    let groupDuration = 0;
     const measureEntries: LineEntry[] = [];
     for (const [noteIndex, note] of measureLayout.measure.notes.entries()) {
-      const nextMeasureNote = measureLayout.measure.notes[noteIndex + 1];
       const naturalX = xOffset + measureLayout.notePositions[noteIndex]! + ornamentLeftWidthOf(note) + measureLayout.leftPadding;
       const accidentalWidth = note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0;
       groupStartX ??= naturalX;
@@ -1262,20 +1293,20 @@ function renderLine(
         note,
         x: contentOffset + (layout.rhythmicAlignment ? justifyX(naturalX + accidentalWidth) - accidentalWidth : naturalX + groupShift),
         y: lineY + layout.maxPaddingUp,
-        full: (fullness[noteIndex] ?? false) || nextMeasureNote === undefined || nextMeasureNote.duration.halves === 0,
         dashAnchors,
         ornamentEndX: ornamentBarX,
       };
       const previousEntry = measureEntries.at(-1);
       if (previousEntry) {
         previousEntry.ornamentEndX = entry.x + (note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0);
+        if (!groupEnds[noteIndex - 1] && note.duration.halves > 0) {
+          previousEntry.underlineJoin = { x: entry.x + DIMENSIONS.underlineXStart, levels: note.duration.halves };
+        }
       }
       measureEntries.push(entry);
       lineEntries.push(entry);
-      groupDuration += note.duration.value;
-      if (Math.abs(groupDuration % unit) < 1e-9) {
+      if (groupEnds[noteIndex]) {
         groupStartX = null;
-        groupDuration = 0;
       }
     }
     if (nextMeasure?.repeatStart) {
@@ -1441,7 +1472,7 @@ function renderLine(
         layout.verticalPlan?.placements.get(`ornament:${entry.note.index}`),
       ),
     );
-    noteParts.push(renderDuration(entry.note, entry.x, entry.y, entry.full, entry.dashAnchors));
+    noteParts.push(renderDuration(entry.note, entry.x, entry.y, entry.dashAnchors, entry.underlineJoin));
     parts.push(`<g class="${className}" data-note-index="${entry.note.index}">${noteParts.join("")}</g>`);
   }
 
@@ -1578,7 +1609,7 @@ function placeRhythmColumns(columns: RhythmColumn[]): number {
       const elapsed = column.start - previous.start;
       let shortest = Infinity;
       for (const voice of voices.values()) {
-        if (voice.end >= column.start) shortest = Math.min(shortest, voice.duration);
+        if (voice.end >= column.start - 1e-9) shortest = Math.min(shortest, voice.duration);
       }
       column.x = previous.x + DIMENSIONS.baseNoteWidth * Math.max(0.5, elapsed / shortest);
     }
@@ -1617,10 +1648,10 @@ function alignMeasureLayouts(measureLayouts: MeasureLayout[]): MeasureLayout[] {
     return layout.measure.notes.map((note, index) => {
       const left = noteLeadingWidth(note);
       const right = rhythmicSlotWidth(layout, index) - left;
-      const duration = note.duration.dashes > 0 ? 1 / 4 : note.duration.value;
+      const duration = note.duration.value / (note.duration.dashes + 1);
       const head = addAnchor(start, { voice, duration, left, right });
       const dashes = Array.from({ length: note.duration.dashes }, (_, i) =>
-        addAnchor(start + (i + 1) / 4, { voice, duration: 1 / 4, left: 0, right: DIMENSIONS.dashSpacing }),
+        addAnchor(start + (i + 1) * duration, { voice, duration, left: 0, right: DIMENSIONS.dashSpacing }),
       );
       start += note.duration.value;
       return { head, left, dashes };
@@ -1958,12 +1989,13 @@ function layoutScore(document: Document, pageWidth: number): ScoreLayoutContext 
   const hasLabels = document.score.some((line) => line.label !== undefined);
   const groups = scoreLineGroups(document, hasLabels);
   const notesByLine = lineNotesByTrack(document);
-  const slurLanes = slurLaneMap(document, notesByLine);
+  const arcs = notationArcs(document);
+  const slurLanes = slurLaneMap(arcs, notesByLine);
   const finalMeasures = finalBarMeasures(groups);
   const layouts = groups.flatMap((group, groupIndex) => {
     const { groupLayouts, groupMusicWidth } = layoutGroupMusic(group, pageWidth, hasLabels);
     return groupLayouts.map((lineLayout) => {
-      const slurSegments = projectSlursToLine(document, lineLayout, notesByLine, slurLanes);
+      const slurSegments = projectSlursToLine(arcs, lineLayout, notesByLine, slurLanes);
       const verticalPlan = planVerticalLine(
         collectVerticalItems(lineLayout, group.labelOffset, group.bracketOffset, notesByLine, slurSegments),
       );

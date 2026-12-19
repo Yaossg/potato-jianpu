@@ -44,6 +44,7 @@ export interface DurationMark {
   dashes: number;
   halves: number;
   dots: number;
+  /** Duration in whole notes, including any triplet scaling. */
   value: number;
 }
 
@@ -94,8 +95,15 @@ export type Note = PitchNote | RestNote | DrumNote;
 export type NavigationBeforeMark = "segno" | "coda";
 export type NavigationAfterMark = "dc" | "ds" | "toCoda" | "fine";
 
+export interface Triplet {
+  startNoteIndex: number;
+  endNoteIndex: number;
+  range: SourceRange;
+}
+
 export interface Measure {
   notes: Note[];
+  triplets?: Triplet[];
   range: SourceRange;
   repeatStart?: boolean;
   repeatEnd?: boolean;

@@ -70,7 +70,7 @@ Responsibilities:
 - header model
 - shared General MIDI Program option data and melodic Program name resolution
 - shared percussion track-label recognition used by parser and player
-- score line, measure, note, pitch, duration, and slur-span models
+- score line, measure, note, pitch, duration, triplet, and slur-span models
 - time signature helper functions
 
 Core has no dependency on React, DOM, Web Audio, filesystem APIs, CLI APIs, or
@@ -97,6 +97,7 @@ Responsibilities:
 - parse score-level default Program/volume, per-track melodic Program/volume,
   and P-track percussion Program/volume header properties
 - parse per-note velocity markers
+- validate measure-local triplets and scale their durations for shared timing
 - parse and validate track-local visual slur spans
 - validate tie semantics
 - warn on measure duration mismatches
