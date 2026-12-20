@@ -51,6 +51,8 @@ export interface DurationMark {
 export interface BaseNote {
   tie: boolean;
   tieFromEnding?: boolean;
+  /** The shared note sustains into at least one ending after the first. */
+  tieToLaterEnding?: boolean;
   ornament?: Ornament;
   duration: DurationMark;
   index: number;

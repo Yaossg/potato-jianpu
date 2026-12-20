@@ -1452,14 +1452,13 @@ class Parser {
       if (!first) {
         continue;
       }
-      let predecessor: ResolvedTieTarget | undefined;
+      let predecessor: { note: Note; target: ResolvedTieTarget } | undefined;
       for (let measureIndex = first.startIndex - 1; measureIndex >= 0 && predecessor === undefined; measureIndex -= 1) {
         const accidentals = new Map<number, Accidental>();
-        const targets = measures[measureIndex]!.notes.map((note) => this.resolveTieTarget(note, accidentals));
-        for (let noteIndex = targets.length - 1; noteIndex >= 0; noteIndex -= 1) {
-          if (targets[noteIndex] !== undefined) {
-            predecessor = targets[noteIndex];
-            break;
+        for (const note of measures[measureIndex]!.notes) {
+          const target = this.resolveTieTarget(note, accidentals);
+          if (target !== undefined) {
+            predecessor = { note, target };
           }
         }
         if (measures[measureIndex]!.repeatStart) {
@@ -1469,9 +1468,12 @@ class Parser {
       for (const [blockIndex, block] of blocks.entries()) {
         const firstNote = measures[block.startIndex]?.notes[0];
         if (firstNote) {
-          result.set(firstNote.index, predecessor);
+          result.set(firstNote.index, predecessor?.target);
           if (blockIndex > 0 && firstNote.tie) {
             firstNote.tieFromEnding = true;
+            if (predecessor) {
+              predecessor.note.tieToLaterEnding = true;
+            }
           }
         }
       }

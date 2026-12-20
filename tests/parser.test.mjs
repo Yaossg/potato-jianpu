@@ -594,6 +594,10 @@ test("uses the common predecessor for ties entering every ending", () => {
 
   const compatibleCommon = parse("|: 1 | [1] 2 :| [2] ~1");
   assert.equal(compatibleCommon.ok, true);
+  const [shared, first, second] = compatibleCommon.value.score[0].measures;
+  assert.equal(shared.notes[0].tieToLaterEnding, true);
+  assert.equal(first.notes[0].tieToLaterEnding, undefined);
+  assert.equal(second.notes[0].tieFromEnding, true);
 });
 
 test("warns for rests inside slurs while keeping the visual span", () => {

@@ -820,6 +820,7 @@ function naturalMeasureBarX(layout: LineLayout, measure: Measure, contentOffset:
 interface NaturalLineEntry {
   note: Note;
   x: number;
+  barX: number;
   ornamentEndX: number;
 }
 
@@ -845,7 +846,7 @@ function naturalLineGeometry(layout: LineLayout, labelOffset: number, bracketOff
         measureLayout.notePositions[noteIndex]! +
         ornamentLeftWidthOf(note) +
         measureLayout.leftPadding;
-      const entry = { note, x, ornamentEndX: ornamentBarX };
+      const entry = { note, x, barX: renderedBarX, ornamentEndX: ornamentBarX };
       const previous = measureEntries.at(-1);
       if (previous) {
         previous.ornamentEndX = x + (note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0);
@@ -1020,12 +1021,12 @@ function collectVerticalItems(
   const entryByNote = new Map(geometry.entries.map((entry) => [entry.note, entry]));
   const trackNotes = notesByLine.get(layout.line) ?? notesInLine(layout.line);
   const items: VerticalItem[] = geometry.entries.map(noteBodyItem);
+  const tieStarts = new Set<Note>();
 
   for (const entry of geometry.entries) {
     const previousNote = previousNoteInSequence(trackNotes, entry.note);
     const previous = previousNote ? entryByNote.get(previousNote) : undefined;
     const nextNote = nextNoteInSequence(trackNotes, entry.note);
-    const next = nextNote ? entryByNote.get(nextNote) : undefined;
     if (entry.note.tie) {
       const endingBoundary = entry.note.tieFromEnding
         ? (() => {
@@ -1045,15 +1046,22 @@ function collectVerticalItems(
         sourceOrder: entry.note.range.start.offset,
       });
     }
-    if (nextNote?.tie && !nextNote.tieFromEnding && !next) {
+    const adjacentTie = nextNote?.tie && !nextNote.tieFromEnding;
+    if (adjacentTie || entry.note.tieToLaterEnding) {
+      tieStarts.add(entry.note);
+    }
+    // A tie into the first ending already covers the shared start of every later tie.
+    const laterEndingsOnly = entry.note.tieToLaterEnding && !adjacentTie;
+    const crossLineTie = adjacentTie && !entryByNote.has(nextNote);
+    if (crossLineTie || laterEndingsOnly) {
       items.push({
-        id: `tie:${nextNote.index}`,
+        id: `outgoing-tie:${entry.note.index}`,
         band: "tie",
         x1: tieAnchorX(entry),
-        x2: geometry.rightEdgeX,
+        x2: laterEndingsOnly ? entry.barX : geometry.rightEdgeX,
         height: DIMENSIONS.tieHeight + DIMENSIONS.tieStrokeWidth,
         gap: DIMENSIONS.verticalLaneGap,
-        sourceOrder: nextNote.range.start.offset,
+        sourceOrder: entry.note.range.start.offset,
       });
     }
     const ornament = ornamentItem(entry);
@@ -1124,7 +1132,7 @@ function collectVerticalItems(
     if (segment.lane === 0 && start?.note.tie && anchorHorizontalBounds(start).left === start.x) {
       segment.startOutset = 0;
     }
-    if (segment.lane === 0 && end && nextNoteInSequence(trackNotes, end.note)?.tie && anchorHorizontalBounds(end).right === end.x) {
+    if (segment.lane === 0 && end && tieStarts.has(end.note) && anchorHorizontalBounds(end).right === end.x) {
       segment.endOutset = 0;
     }
     const x1 = start
@@ -1464,12 +1472,11 @@ function renderLine(
       const startX = entry.note.tieFromEnding ? endingTieStartX(entry.note) : fragmentEdgeX(leftTieEdgeX, DIMENSIONS.tieStrokeWidth, "left");
       parts.push(renderIncomingTie(startX, endX, entry.y - tieOffset));
     }
-    const nextRendered = nextNote ? lineEntries.some((candidate) => candidate.note === nextNote) : false;
-    if (nextNote?.tie && !nextNote.tieFromEnding && !nextRendered) {
-      const startX = tieAnchorX(entry);
-      const placement = layout.verticalPlan?.placements.get(`tie:${nextNote.index}`);
-      const tieOffset = (placement?.anchor ?? chordHeight(entry.note) + DIMENSIONS.verticalLaneGap) + DIMENSIONS.tieStrokeWidth / 2;
-      parts.push(renderOutgoingTie(startX, fragmentEdgeX(rightTieEdgeX, DIMENSIONS.tieStrokeWidth, "right"), entry.y - tieOffset));
+    const outgoing = layout.verticalPlan?.placements.get(`outgoing-tie:${entry.note.index}`);
+    if (outgoing) {
+      const edgeX = contentOffset + justifyX(outgoing.x2 - contentOffset);
+      const tieY = entry.y - outgoing.anchor - DIMENSIONS.tieStrokeWidth / 2;
+      parts.push(renderOutgoingTie(tieAnchorX(entry), fragmentEdgeX(edgeX, DIMENSIONS.tieStrokeWidth, "right"), tieY));
     }
 
     const className = activeNoteIndices.has(entry.note.index) ? "note-item active" : "note-item";

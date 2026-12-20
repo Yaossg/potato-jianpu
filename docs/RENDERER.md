@@ -28,11 +28,9 @@ analyzeScoreLayout(document: Document, options?: RenderOptions): ScoreLayoutWarn
 
 `document` must already be parsed. The renderer does not parse source text.
 
-Alternate-ending slur continuations begin visually at their repeat boundary;
-they do not redraw the shared primary arc. A tie entering the first ending is a
-normal adjacent tie, while a tie entering a later ending is drawn as an incoming
-fragment from that ending's repeat boundary rather than from the preceding
-source ending.
+Alternate-ending slur continuations begin visually at their repeat boundary
+without redrawing the shared primary arc. See [Ties](#ties) for ties into
+alternate endings.
 
 Options:
 
@@ -613,8 +611,12 @@ If a tied note starts a source line, the renderer draws an incoming partial tie.
 If a note at the end of a source line ties into the next note, the renderer
 draws an outgoing partial tie.
 
-This is a pragmatic cross-line rendering strategy, not full engraving-quality
-tie layout.
+At alternate endings, a tie into the first ending follows the usual adjacent
+or cross-line rule. Each tied later ending starts with an incoming fragment
+from its repeat boundary. If the first ending starts without a tie, the shared
+section's last sounding note gets one outgoing fragment to its barline for
+all tied later endings. The parser marks this shared source with
+`tieToLaterEnding` and each later destination with `tieFromEnding`.
 
 ### Slurs
 

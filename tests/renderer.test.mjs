@@ -1288,7 +1288,7 @@ test("renders alternate-ending slur continuations from the repeat boundary", () 
   assert.equal(continuationStartX, repeatBarX);
 });
 
-test("renders later-ending ties as incoming fragments only", () => {
+test("shares the first ending's tie with later tied endings", () => {
   const result = parse("|: 1 | [1] ~1 :| [2] ~1");
   assert.equal(result.ok, true);
   const paths = tiePaths(renderSvg(result.value));
@@ -1297,6 +1297,33 @@ test("renders later-ending ties as incoming fragments only", () => {
   const laterStart = Number(paths[1].match(/^M([^,]+),/)?.[1]);
   assert.ok(laterStart > firstStart);
   assert.match(paths[1], /^M[^,]+,[^ ]+ Q[^ ]+ [^ ]+ Q[^ ]+ [^ ]+ Z$/);
+});
+
+test("continues the shared note's tie across a line break into the fourth ending", () => {
+  const result = parse("|: 1/ 6,-- ~6,/ |\n[1] 1--- :| [2] 6,--- :| [3] 1'--- :| [4] ~6,--- |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  const paths = tiePaths(svg);
+  assert.equal(paths.length, 3);
+  const [local, outgoing, incoming] = paths;
+  assert.deepEqual(pathStart(outgoing), [noteX(svg, 2), pathYValues(local)[2]]);
+  const sharedBar = Number([...svg.matchAll(/<line class="bar-thin" x1="([^"]+)"/g)][1][1]);
+  assert.equal(Number(outgoing.match(/ L([^,]+),/)[1]), sharedBar - 0.5);
+  assert.equal(pathStart(incoming)[0], finalBarXs(svg).at(-2) - 5);
+  assert.ok(incoming.includes(` ${noteX(svg, 6)},`));
+});
+
+test("cuts one outgoing tie at the shared bar for multiple later endings on one line", () => {
+  const result = parse("|: $(1 2 3 4) | [1] 5--- :| [2] ~4--- :| [3] ~4--- |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value, { justifyMode: "all" });
+  const paths = tiePaths(svg);
+  assert.equal(paths.length, 3);
+  const sharedBar = Number([...svg.matchAll(/<line class="bar-thin" x1="([^"]+)"/g)][1][1]);
+  assert.equal(pathStart(paths[0])[0], noteX(svg, 3));
+  assert.equal(Number(paths[0].match(/ L([^,]+),/)[1]), sharedBar - 0.5);
+  assert.equal(pathEnd(slurPaths(svg)[0])[0], noteX(svg, 3));
+  assert.deepEqual(paths.slice(1).map((path) => pathStart(path)[0]), finalBarXs(svg).slice(1, 3).map((x) => x - 5));
 });
 
 test("renders repeated ending brackets for multiple passes", () => {
