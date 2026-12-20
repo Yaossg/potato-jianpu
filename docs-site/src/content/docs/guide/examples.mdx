@@ -5,9 +5,12 @@ docId: guide-examples
 sectionIds:
   - using-examples
   - example-catalog
+  - transcriptions
+  - study-exercises
 ---
 
 import RelatedLinks from '../../../components/RelatedLinks.astro';
+import TranscriptionTable from '../../../components/TranscriptionTable.astro';
 
 The browser app's Examples menu loads the same `.jpu` files that are included in the repository's `examples/` directory. Load one into the editor, make a copy with Save if you want to preserve it, then edit the source and use diagnostics and preview to explore the notation.
 
@@ -37,22 +40,29 @@ Choose a category in **Examples** or combine search terms with spaces. For examp
 | Song collection | `dreams-in-the-starlight.jpu` | Piano parts in `2/4` with Chinese lyrics and alternate endings. |
 | Song collection | `burning-dreams.jpu` | Chinese lyrics with slurs, ties and alternate endings. |
 | Song collection | `endless-flow.jpu` | Grace notes and ties in a song with Chinese lyrics. |
-| Transcriptions | `burning-field-main-melody.jpu` | Pickup notes, ties and octave marks. |
-| Transcriptions | `burning-field-full-score.jpu` | Bass and drum introduction with a sustained lead note at the end. |
-| Transcriptions | `aqua-velvet-main-melody.jpu` | Dotted rhythms and cross-measure ties. |
-| Transcriptions | `aqua-velvet-full-score.jpu` | Piano, strings, synth bass and percussion. |
-| Transcriptions | `ancient-wilds-full-score.jpu` | Three parts with overlapping phrases and a closing diminuendo. |
-| Transcriptions | `blocky-heroes-main-melody.jpu` | Naturals, repeated notes and dense sixteenth notes. |
-| Transcriptions | `blocky-heroes-full-score.jpu` | Bass introduction, lead synth and high guitar responses. |
-| Transcriptions | `mask-main-melody.jpu` | Sixteenth-note patterns and changes of register. |
-| Transcriptions | `mask-full-score.jpu` | Piano taking over the melody while the electric guitar sustains a note. |
-| Transcriptions | `shining-from-the-underground-main-melody.jpu` | Measure octave prefixes and dotted durations. |
-| Transcriptions | `shining-from-the-underground-full-score.jpu` | Melody moving from bells to a bass riff and synth lead. |
-| Transcriptions | `together-main-melody.jpu` | Three tracks for the theme, countermelody and solo. The two themes overlap in measures 89–104. |
-| Transcriptions | `together-full-score.jpu` | Synth counterpoint, sixteenth-note bass and four percussion tracks. |
 | Works by Codex | `sunny-skips.jpu` | Flute and guitar parts with dotted rhythms in `2/4`. |
 | Works by Codex | `epic-begin.jpu` | Horn and strings with a steady backbeat. |
 | Works by Codex | `epic-end.jpu` | Oboe and harp with a half-time drum pattern. |
+
+## Transcriptions
+
+Choose **Main melody** or **Full score** below to download the corresponding `.jpu` file. Some pieces have only a full score. To open a version in the browser editor, choose **Examples** → **Transcriptions**, then filter by series or search by code, such as `BSMCF-13` for *Together*.
+
+Within each series, opening themes (`OP`) come first, followed by numbered pieces and ending themes (`ED`).
+
+<TranscriptionTable />
+
+### Listening Exercises
+
+| Piece | What to try |
+| --- | --- |
+| Burning Field | Find the pickup, ties and octave marks in the melody. Listen for the bass and drum intro and count how long the lead holds its final note. |
+| Aqua Velvet | Tap the dotted rhythm and follow the ties across barlines. Listen for piano and strings over synth bass and percussion. |
+| Ancient Wilds | Follow the three overlapping parts in the full score as they fade together at the end. |
+| Blocky Heroes | Find the naturals and repeated sixteenth notes. After the bass intro, listen for the high guitar answering the synth. |
+| Mask | Follow the sixteenth-note patterns across registers. Find where the piano takes over while the electric guitar holds a note. |
+| Shining from the Underground | Read the measure octave prefixes and dotted durations as the melody moves from bells to a bass riff and then to synth. |
+| Together | Follow the theme, countermelody and solo on separate tracks. Listen for the two themes together in the coda (bars 89–104 of playback). In the full score, listen for the sixteenth-note bass and four percussion tracks. |
 
 <RelatedLinks
   links={[

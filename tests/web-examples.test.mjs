@@ -30,11 +30,23 @@ const sources = Object.fromEntries(await Promise.all(files.map(async file => [
   `../../examples/${file}`, await readFile(new URL(file, directory), "utf8"),
 ])));
 const groups = catalog.createExampleGroups(sources);
+const readme = await readFile(new URL("README.md", directory), "utf8");
+const index = readme.split(/\r?\n/).filter(line => line.startsWith("|") && line.includes("-full-score.jpu)")).map(line => {
+  const [, code, title] = line.split("|").map(cell => cell.trim());
+  const filenames = Array.from(line.matchAll(/\]\(([^)]+\.jpu)\)/g), match => match[1]);
+  return { code, title, filenames };
+});
+const pairedTranscriptions = index.filter(row => row.filenames.length === 2);
+const fullScoreOnlyTranscriptions = index.filter(row => row.filenames.length === 1);
+
+function allVersions(visible) {
+  return visible.flatMap(group => group.pieces.flatMap(piece => piece.versions));
+}
 
 test("every bundled score appears in exactly one category with its original source", () => {
   const { visible, count } = catalog.searchExamples(groups, "exampleAll", "  ");
-  assert.equal(count, files.length);
-  const examples = visible.flatMap(group => group.examples);
+  assert.equal(count, files.length - pairedTranscriptions.length);
+  const examples = allVersions(visible);
   assert.deepEqual(Array.from(examples, example => example.filename).sort(), [...files].sort());
   for (const example of examples) {
     assert.equal(example.source, sources[`../../examples/${example.filename}`]);
@@ -45,68 +57,107 @@ test("search combines author, title, filename, meter and key across languages", 
   for (const query of ["贝加尔湖畔", " 李健   4/4 ", "LAKE Baikal", "lake-baikal.jpu 1=F"]) {
     const { visible, count } = catalog.searchExamples(groups, "exampleSongs", query);
     assert.equal(count, 1, query);
-    assert.equal(visible[0].examples[0].filename, "lake-baikal.jpu");
+    assert.equal(visible[0].pieces[0].versions[0].filename, "lake-baikal.jpu");
   }
   const { visible, count } = catalog.searchExamples(groups, "exampleAll", "卡农");
   assert.equal(count, 1);
-  const canon = visible[0].examples[0];
-  assert.equal(catalog.exampleName(canon, "zh"), "卡农");
-  assert.equal(catalog.exampleName(canon, "en"), "Canon");
+  const canon = visible[0].pieces[0].versions[0];
+  assert.equal(catalog.exampleLabels(canon, "zh").text, "卡农");
+  assert.equal(catalog.exampleLabels(canon, "en").text, "Canon");
 });
 
-const pairedTranscriptions = [
-  ["The Block World", "S1-00"],
-  ["Burning Field", "S3-OP"],
-  ["Aqua Velvet", "S4-OP"],
-  ["Blocky Heroes", "BSMC-OP1"],
-  ["Hot Dance", "BSMC-OP2"],
-  ["Face to the Truth", "BSMC-OP3"],
-  ["Mask", "BSMC-28"],
-  ["Shining from the Underground", "BSMCF-OP"],
-  ["Together", "BSMCF-13"],
-];
-
-test("鸡排ZOPN scores have their own transcription category", () => {
-  const { visible, count } = catalog.searchExamples(groups, "exampleAll", "鸡排ZOPN");
-  assert.equal(count, pairedTranscriptions.length * 2 + 1);
-  assert.equal(visible.length, 1);
-  assert.equal(visible[0].category, "exampleTranscriptions");
-  assert.equal(catalog.searchExamples(groups, "exampleTranscriptions", "").count, count);
+test("the repository index and the app list the same pieces and version links in the same order", () => {
+  const { visible } = catalog.searchExamples(groups, "exampleTranscriptions", "");
+  const pieces = visible.flatMap(group => group.pieces);
+  assert.deepEqual(Array.from(pieces, ({ versions }) => ({
+    code: versions[0].subtitle,
+    title: versions[0].title,
+    filenames: Array.from(versions, example => example.filename),
+  })), index);
 });
 
-test("Ancient Wilds is available only as a full score", () => {
-  const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", "Ancient Wilds");
-  assert.equal(count, 1);
-  const [example] = visible[0].examples;
-  assert.equal(example.filename, "ancient-wilds-full-score.jpu");
-  assert.equal(example.subtitle, "S4-ED");
-  assert.equal(catalog.exampleName(example, "zh"), "Ancient Wilds · 总谱");
-  assert.equal(catalog.exampleName(example, "en"), "Ancient Wilds · Full score");
+test("transcriptions are counted once per piece and ordered by series, opening, track and ending", () => {
+  const { visible, count, filters, seriesFilters } = catalog.searchExamples(groups, "exampleAll", "鸡排ZOPN");
+  assert.equal(count, index.length);
+  assert.equal(filters.find(filter => filter.category === "exampleTranscriptions").count, count);
+  assert.ok(visible.every(group => group.category === "exampleTranscriptions"));
+  const seriesCounts = new Map();
+  for (const { code } of index) {
+    const [series] = code.split("-");
+    seriesCounts.set(series, (seriesCounts.get(series) ?? 0) + 1);
+  }
+  assert.deepEqual(Array.from(seriesFilters, ({ series, count }) => [series, count]), [...seriesCounts]);
+  for (const { series, pieces } of visible) {
+    for (const { versions } of pieces) {
+      assert.ok(versions.every(example => example.subtitle.startsWith(series + "-")));
+      assert.ok(versions.every(example => example.title === versions[0].title && example.subtitle === versions[0].subtitle));
+    }
+  }
+  const bsmc = catalog.searchExamples(groups, "exampleTranscriptions", "", "BSMC");
+  assert.equal(bsmc.count, seriesCounts.get("BSMC"));
+  assert.equal(bsmc.visible.length, 1);
+  assert.equal(bsmc.visible[0].series, "BSMC");
 });
 
-test("paired transcriptions have distinct searchable melody and full score names in both languages", () => {
-  for (const [title, subtitle] of pairedTranscriptions) {
-    const stem = title.toLowerCase().replaceAll(" ", "-");
-    for (const [suffix, zh, en] of [
-      ["main-melody", "主旋律", "Main melody"],
-      ["full-score", "总谱", "Full score"],
+test("series filters distinguish BSMC from BSMCF and preserve other result counts", () => {
+  const bsmc = catalog.searchExamples(groups, "exampleAll", "bsmc");
+  const bsmcf = catalog.searchExamples(groups, "exampleAll", "bsmcf 主旋律");
+  assert.equal(bsmc.count, index.filter(row => row.code.startsWith("BSMC-")).length);
+  assert.equal(bsmcf.count, pairedTranscriptions.filter(row => row.code.startsWith("BSMCF-")).length);
+  const { visible, count, filters, seriesFilters } = catalog.searchExamples(groups, "exampleTranscriptions", "Together", "BSMC");
+  assert.equal(visible.length, 0);
+  assert.equal(count, 0);
+  assert.equal(filters.find(filter => filter.category === "exampleTranscriptions").count, 1);
+  assert.equal(seriesFilters.find(filter => filter.series === "BSMC").count, 0);
+  assert.equal(seriesFilters.find(filter => filter.series === "BSMCF").count, 1);
+});
+
+test("full-score-only pieces have just one available version", () => {
+  for (const { title, code, filenames } of fullScoreOnlyTranscriptions) {
+    const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", `${code} ${title}`);
+    assert.equal(count, 1, title);
+    const versions = allVersions(visible);
+    assert.equal(versions.length, 1);
+    const [example] = versions;
+    assert.equal(example.filename, filenames[0]);
+    assert.equal(example.subtitle, code);
+    assert.equal(example.version, "exampleFullScore");
+    assert.equal(catalog.exampleLabels(example, "zh").accessibleName, `${title} · 总谱`);
+    assert.equal(catalog.exampleLabels(example, "en").accessibleName, `${title} · Full score`);
+    assert.equal(catalog.searchExamples(groups, "exampleTranscriptions", `${code} 主旋律`).count, 0);
+  }
+});
+
+test("paired pieces share a title and show only versions matching all search terms", () => {
+  for (const { title, code, filenames } of pairedTranscriptions) {
+    const result = catalog.searchExamples(groups, "exampleTranscriptions", code);
+    assert.equal(result.count, 1, title);
+    assert.deepEqual(Array.from(allVersions(result.visible), example => example.filename), filenames);
+    for (const [filename, zh, en] of [
+      [filenames[0], "主旋律", "Main melody"],
+      [filenames[1], "总谱", "Full score"],
     ]) {
       for (const [language, label] of [["zh", zh], ["en", en]]) {
-        const query = `${title} ${subtitle} ${label}`;
+        const query = `${title} ${code} ${label}`;
         const { visible, count } = catalog.searchExamples(groups, "exampleTranscriptions", query);
         assert.equal(count, 1, query);
-        const [example] = visible[0].examples;
-        assert.equal(example.filename, `${stem}-${suffix}.jpu`);
-        assert.equal(catalog.exampleName(example, language), `${title} · ${label}`);
+        const versions = allVersions(visible);
+        assert.equal(versions.length, 1);
+        const [example] = versions;
+        assert.equal(example.filename, filename);
+        const { text, accessibleName } = catalog.exampleLabels(example, language);
+        assert.equal(text, label);
+        assert.equal(accessibleName, `${title} · ${label}`);
       }
     }
   }
+  assert.equal(catalog.searchExamples(groups, "exampleAll", "together-main-melody.jpu 总谱").count, 0);
 });
 
 test("a natural key query excludes its sharp and flat variants", () => {
   const { visible, count } = catalog.searchExamples(groups, "exampleAll", "1=a");
   assert.ok(count > 0);
-  assert.ok(visible.every(group => group.examples.every(example => example.key === "1=A")));
+  assert.ok(allVersions(visible).every(example => example.key === "1=A"));
 });
 
 test("category counts show matches elsewhere even when the selected category is empty", () => {
@@ -115,5 +166,5 @@ test("category counts show matches elsewhere even when the selected category is 
   assert.equal(visible.length, 0);
   assert.equal(filters.find(filter => filter.category === "exampleClassics").count, 1);
   const [group] = catalog.searchExamples(groups, "exampleClassics", "贝多芬").visible;
-  assert.equal(group.examples[0].filename, "ode-to-joy.jpu");
+  assert.equal(group.pieces[0].versions[0].filename, "ode-to-joy.jpu");
 });

@@ -1,0 +1,82 @@
+---
+import { exampleLabels, transcriptionSeries } from '../../../src/web/examples.ts';
+
+const sources = import.meta.glob<string>('../../../examples/*-{main-melody,full-score}.jpu', {
+  eager: true, query: '?raw', import: 'default',
+});
+const downloads = import.meta.glob<string>('../../../examples/*-{main-melody,full-score}.jpu', {
+  eager: true, query: '?url&no-inline', import: 'default',
+});
+const language = Astro.url.pathname.includes('/zh/') ? 'zh' : 'en';
+const headings = language === 'zh' ? ['编号', '曲名', '下载乐谱'] : ['Code', 'Title', 'Download'];
+const groups = transcriptionSeries(sources);
+---
+
+<nav aria-label={language === 'zh' ? '扒谱系列' : 'Transcription series'}>
+  {groups.map(({ series }) => <a href={`#series-${series}`}>{series}</a>)}
+</nav>
+<table>
+  <thead>
+    <tr>{headings.map(heading => <th scope="col">{heading}</th>)}</tr>
+  </thead>
+  {groups.map(({ series, pieces }) => (
+    <tbody id={`series-${series}`}>
+      <tr><th scope="rowgroup" colspan="3">{series}</th></tr>
+      {pieces.map(({ versions }) => (
+        <tr>
+          <td><code>{versions[0].subtitle}</code></td>
+          <th scope="row">{versions[0].title}</th>
+          <td>
+            <div class="downloads">
+              {versions.map(example => {
+                const { filename } = example;
+                const { text, accessibleName } = exampleLabels(example, language);
+                return (
+                  <a
+                    href={downloads[`../../../examples/${filename}`]}
+                    download={filename}
+                    title={filename}
+                    aria-label={accessibleName}
+                  >{text}</a>
+                );
+              })}
+            </div>
+          </td>
+        </tr>
+      ))}
+    </tbody>
+  ))}
+</table>
+
+<style>
+  nav, .downloads {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+  nav a, .downloads a {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .downloads {
+    justify-content: flex-end;
+  }
+  thead th:last-child {
+    text-align: right;
+    white-space: nowrap;
+  }
+  tbody {
+    scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+  }
+  th[scope="rowgroup"] {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-text-accent);
+  }
+  th[scope="row"] {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+  code {
+    white-space: nowrap;
+  }
+</style>

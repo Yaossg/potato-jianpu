@@ -25,8 +25,30 @@ async function runPnpmScript(script) {
   await execFileAsync("pnpm", ["run", script], { cwd: repoDir });
 }
 
+async function checkTranscriptionDownloads() {
+  const examples = new URL("../examples/", import.meta.url);
+  const files = (await readdir(examples)).filter(name => /-(main-melody|full-score)\.jpu$/.test(name)).sort();
+  assert.ok(files.length > 0);
+  for (const locale of ["", "zh/"]) {
+    const page = `docs/${locale}guide/examples/index.html`;
+    const html = await readFile(new URL(`../dist-web/${page}`, import.meta.url), "utf8");
+    const downloads = [];
+    for (const [tag] of html.matchAll(/<a\s[^>]*>/g)) {
+      const filename = tag.match(/\sdownload="([^"]+\.jpu)"/)?.[1];
+      if (!filename) continue;
+      downloads.push(filename);
+      const href = tag.match(/\shref="(\/docs\/[^"]+\.jpu)"/)?.[1];
+      assert.ok(href, `${page} has no local link for ${filename}`);
+      const asset = await readFile(new URL(`../dist-web${href}`, import.meta.url));
+      assert.deepEqual(asset, await readFile(new URL(filename, examples)), `${page} links to the wrong file for ${filename}`);
+    }
+    assert.deepEqual(downloads.sort(), files, page);
+  }
+}
+
 test("frontend production build emits the expected app shell", async () => {
   await runPnpmScript("web:build");
+  await checkTranscriptionDownloads();
 
   const assets = await readdir(new URL("../dist-web/assets/", import.meta.url));
   assert.ok(assets.some((name) => name.startsWith("GeneralUser-GS-") && name.endsWith(".sf2")));

@@ -5,9 +5,12 @@ docId: guide-examples
 sectionIds:
   - using-examples
   - example-catalog
+  - transcriptions
+  - study-exercises
 ---
 
 import RelatedLinks from '../../../../components/RelatedLinks.astro';
+import TranscriptionTable from '../../../../components/TranscriptionTable.astro';
 
 浏览器 App 的“示例”菜单会载入仓库 `examples/` 目录中随附的同一批 `.jpu` 文件。先把一份示例载入编辑器；如果要保留原始内容，用“保存”创建副本，然后编辑源码并通过诊断和预览探索记谱方式。
 
@@ -37,22 +40,29 @@ import RelatedLinks from '../../../../components/RelatedLinks.astro';
 | 歌曲选编 | `dreams-in-the-starlight.jpu` | `2/4` 拍钢琴声部、中文歌词和不同结尾。 |
 | 歌曲选编 | `burning-dreams.jpu` | 中文歌词、圆滑线、延音线和不同结尾。 |
 | 歌曲选编 | `endless-flow.jpu` | 中文歌曲中的装饰音和延音线。 |
-| 扒谱 | `burning-field-main-melody.jpu` | 弱起、延音线与八度标记。 |
-| 扒谱 | `burning-field-full-score.jpu` | 贝斯与鼓组引子，以及主奏的尾音时值。 |
-| 扒谱 | `aqua-velvet-main-melody.jpu` | 附点节奏与跨小节延音线。 |
-| 扒谱 | `aqua-velvet-full-score.jpu` | 钢琴、弦乐、合成贝斯与打击乐。 |
-| 扒谱 | `ancient-wilds-full-score.jpu` | 三个声部的乐句重叠与尾声渐弱。 |
-| 扒谱 | `blocky-heroes-main-melody.jpu` | 还原记号、同音重弹与密集的十六分音符。 |
-| 扒谱 | `blocky-heroes-full-score.jpu` | 贝斯引子、合成器主奏与高音吉他应答。 |
-| 扒谱 | `mask-main-melody.jpu` | 十六分音符音型与音区转换。 |
-| 扒谱 | `mask-full-score.jpu` | 电吉他延音时由钢琴接回主旋律。 |
-| 扒谱 | `shining-from-the-underground-main-melody.jpu` | 小节八度前缀与附点时值。 |
-| 扒谱 | `shining-from-the-underground-full-score.jpu` | 钟音、低音乐句与合成器主奏之间的旋律交接。 |
-| 扒谱 | `together-main-melody.jpu` | 主题、对旋律与独奏分为三轨，第 89–104 小节两个主题同时出现。 |
-| 扒谱 | `together-full-score.jpu` | 合成器对旋、十六分音符贝斯与四条打击乐轨道。 |
 | Codex 作品 | `sunny-skips.jpu` | `2/4` 拍的长笛与吉他声部及附点节奏。 |
 | Codex 作品 | `epic-begin.jpu` | 圆号、弦乐与稳定的反拍鼓点。 |
 | Codex 作品 | `epic-end.jpu` | 双簧管、竖琴与半拍感鼓点。 |
+
+## 扒谱
+
+点击下表中的**主旋律**或**总谱**，即可下载对应的 `.jpu` 文件。部分曲目仅提供总谱。要直接在浏览器编辑器中打开乐谱，选择**示例** → **扒谱**，再按系列筛选或搜索编号。例如，输入 `BSMCF-13` 可以找到《Together》。
+
+每个系列先列片头曲（`OP`），再按数字编号排列曲目，最后列片尾曲（`ED`）。
+
+<TranscriptionTable />
+
+### 对照听谱练习
+
+| 曲目 | 练习方法 |
+| --- | --- |
+| Burning Field | 在主旋律中找出弱起、延音线和八度标记。听总谱中的贝斯与鼓组引子，再数一数主奏的尾音持续了几拍。 |
+| Aqua Velvet | 打出附点节奏，跟着延音线跨过小节线。在合成贝斯和打击乐的伴奏中分辨钢琴与弦乐。 |
+| Ancient Wilds | 在总谱中找出三个声部重叠的乐句，听它们如何在尾声一起渐弱。 |
+| Blocky Heroes | 找出还原记号和连续同音的十六分音符。听完贝斯引子，再听高音吉他如何应答合成器。 |
+| Mask | 跟着十六分音符音型切换音区。找到电吉他持续发声、钢琴接回主旋律的位置。 |
+| Shining from the Underground | 读出小节八度前缀和附点时值，听旋律如何从钟音转到低音乐句，再交给合成器。 |
+| Together | 对照主题、对旋律和独奏三条轨道，听辨尾声中重叠的两个主题（按播放顺序为第 89–104 小节）。再播放总谱，听加入的十六分音符贝斯和四条打击乐轨道。 |
 
 <RelatedLinks
   title="相关页面"

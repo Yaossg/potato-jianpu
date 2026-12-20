@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createExampleGroups, exampleName, searchExamples, type ExampleCategory } from "./examples.js";
+import { createExampleGroups, exampleLabels, searchExamples, type Example, type ExampleCategory } from "./examples.js";
 import type { Language, TranslationKey } from "./i18n.js";
 
 interface ExamplesPanelProps {
@@ -20,12 +20,33 @@ function getCatalog() {
 
 export function ExamplesPanel({ language, t, onClose, onSelectExample }: ExamplesPanelProps) {
   const [category, setCategory] = useState<ExampleCategory>("exampleAll");
+  const [series, setSeries] = useState("");
   const [query, setQuery] = useState("");
-  const { filters, visible, count } = searchExamples(getCatalog(), category, query);
+  const { filters, seriesFilters, visible, count } = searchExamples(getCatalog(), category, query, series);
+
+  function selectCategory(next: ExampleCategory) {
+    setCategory(next);
+    setSeries("");
+  }
 
   function resetFilters() {
     setQuery("");
-    setCategory("exampleAll");
+    selectCategory("exampleAll");
+  }
+
+  function renderButton(example: Example) {
+    const { text, accessibleName } = exampleLabels(example, language);
+    return (
+      <button
+        key={example.filename}
+        type="button"
+        title={example.filename}
+        aria-label={accessibleName}
+        onClick={() => onSelectExample(example.source)}
+      >
+        {text}
+      </button>
+    );
   }
 
   return (
@@ -47,27 +68,45 @@ export function ExamplesPanel({ language, t, onClose, onSelectExample }: Example
             key={filter.category}
             type="button"
             aria-pressed={category === filter.category}
-            onClick={() => setCategory(filter.category)}
+            onClick={() => selectCategory(filter.category)}
           >
             {t(filter.category)} <span>{filter.count}</span>
           </button>
         ))}
       </div>
-      <div className="example-results" key={category + query}>
+      {category === "exampleTranscriptions" && (
+        <div className="example-filters series-filters" role="group" aria-label={t("exampleSeries")}>
+          <strong>{t("exampleSeries")}</strong>
+          <button type="button" aria-pressed={!series} onClick={() => setSeries("")}>{t("exampleAll")}</button>
+          {seriesFilters.map(filter => (
+            <button
+              key={filter.series}
+              type="button"
+              aria-pressed={series === filter.series}
+              onClick={() => setSeries(filter.series)}
+            >
+              {filter.series} <span>{filter.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="example-results" key={category + series + query}>
         {visible.map(group => (
-          <section key={group.category}>
-            <h3>{t(group.category)}</h3>
-            <div className="examples-grid">
-              {group.examples.map(example => (
-                <button
-                  key={example.filename}
-                  type="button"
-                  title={example.filename}
-                  onClick={() => onSelectExample(example.source)}
-                >
-                  {exampleName(example, language)}
-                </button>
-              ))}
+          <section key={group.series ?? group.category}>
+            <h3>
+              {group.series && category === "exampleAll" ? `${t(group.category)} · ` : ""}
+              {group.series ?? t(group.category)}
+            </h3>
+            <div className={group.series ? "transcription-grid" : "examples-grid"}>
+              {group.pieces.map(({ id, versions }) => group.series ? (
+                <div key={id} className="transcription">
+                  <div className="transcription-title">
+                    <span>{versions[0].subtitle}</span>
+                    {versions[0].title}
+                  </div>
+                  <div className="transcription-versions">{versions.map(renderButton)}</div>
+                </div>
+              ) : renderButton(versions[0]))}
             </div>
           </section>
         ))}

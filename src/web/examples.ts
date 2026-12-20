@@ -8,68 +8,125 @@ const categoryFiles = {
     "the-same-song", "singing-and-smiling", "lake-baikal", "vivalavida",
     "dear-little-wish", "dreams-in-the-starlight", "burning-dreams", "endless-flow",
   ],
-  exampleTranscriptions: [
-    "the-block-world-main-melody", "the-block-world-full-score",
-    "burning-field-main-melody", "burning-field-full-score",
-    "aqua-velvet-main-melody", "aqua-velvet-full-score",
-    "ancient-wilds-full-score",
-    "blocky-heroes-main-melody", "blocky-heroes-full-score",
-    "hot-dance-main-melody", "hot-dance-full-score",
-    "face-to-the-truth-main-melody", "face-to-the-truth-full-score",
-    "mask-main-melody", "mask-full-score",
-    "shining-from-the-underground-main-melody", "shining-from-the-underground-full-score",
-    "together-main-melody", "together-full-score",
-  ],
+  exampleTranscriptions: null, // Discovered from the versioned files.
   exampleCodex: ["sunny-skips", "epic-begin", "epic-end"],
 };
 
-export type ExampleCategory = keyof typeof categoryFiles | "exampleAll";
+type Category = keyof typeof categoryFiles;
+export type ExampleCategory = Category | "exampleAll";
+type Version = "exampleMainMelody" | "exampleFullScore";
 
-function describeExample(filename: string, source: string) {
+function describeExample(filename: string, source: string, version?: Version) {
   const { header } = assertParsed(source);
   const { title, subtitle, composer, timeSignature } = header;
   const meter = `${timeSignature.beatsPerMeasure}/${timeSignature.beatsPerWholeNote}`;
   const key = `1=${header.keySignatureText}`;
-  const version = filename.endsWith("-main-melody.jpu") ? "exampleMainMelody"
-    : filename.endsWith("-full-score.jpu") ? "exampleFullScore" : undefined;
-  const labels = version && { en: translate("en", version), zh: translate("zh", version) };
   const searchText = [
-    title, subtitle, composer, filename, filename.replaceAll("-", " "), meter, labels?.en, labels?.zh,
+    title, subtitle, composer, filename, filename.replaceAll("-", " "), meter,
+    version && translate("en", version), version && translate("zh", version),
   ].join(" ").toLowerCase();
-  return { filename, source, title, subtitle, key, searchText, labels };
+  return { filename, source, title, subtitle, key, searchText, version };
 }
 
-type Example = ReturnType<typeof describeExample>;
+export type Example = ReturnType<typeof describeExample>;
+type Piece = { id: string; versions: Example[] };
+type ExampleGroup = { category: Category; series?: string; pieces: Piece[] };
+
+function trackOrder(code: string) {
+  if (code.includes("-OP")) return -1;
+  if (code.includes("-ED")) return 1;
+  return 0;
+}
+
+export function transcriptionSeries(sources: Record<string, string>) {
+  const bySeries = new Map<string, Map<string, Piece>>();
+  for (const [path, source] of Object.entries(sources)) {
+    const filename = path.slice(path.lastIndexOf("/") + 1);
+    const match = /^(.+)-(main-melody|full-score)\.jpu$/.exec(filename);
+    if (!match) continue;
+    const [, id, suffix] = match;
+    const isMelody = suffix === "main-melody";
+    const example = describeExample(filename, source, isMelody ? "exampleMainMelody" : "exampleFullScore");
+    const [series] = example.subtitle.split("-");
+    const pieces = bySeries.get(series) ?? new Map<string, Piece>();
+    const piece = pieces.get(id) ?? { id, versions: [] };
+    if (isMelody) piece.versions.unshift(example);
+    else piece.versions.push(example);
+    pieces.set(id, piece);
+    bySeries.set(series, pieces);
+  }
+
+  const { compare } = new Intl.Collator("en", { numeric: true });
+  const isSeason = (series: string) => /^S\d+$/.test(series);
+  return Array.from(bySeries, ([series, entries]) => ({
+    series,
+    pieces: [...entries.values()].sort((a, b) => {
+      const left = a.versions[0].subtitle;
+      const right = b.versions[0].subtitle;
+      return trackOrder(left) - trackOrder(right) || compare(left, right);
+    }),
+  })).sort((a, b) => {
+    if (isSeason(a.series) !== isSeason(b.series)) return isSeason(a.series) ? -1 : 1;
+    return compare(a.series, b.series);
+  });
+}
 
 export function createExampleGroups(sources: Record<string, string>) {
-  return (Object.keys(categoryFiles) as (keyof typeof categoryFiles)[]).map(category => ({
-    category,
-    examples: categoryFiles[category].map(id => {
-      const filename = `${id}.jpu`;
-      return describeExample(filename, sources[`../../examples/${filename}`]);
-    }),
-  }));
+  const groups: ExampleGroup[] = [];
+  for (const category of Object.keys(categoryFiles) as Category[]) {
+    const files = categoryFiles[category];
+    if (!files) {
+      for (const group of transcriptionSeries(sources)) groups.push({ category, ...group });
+    } else {
+      const pieces = files.map(id => {
+        const filename = `${id}.jpu`;
+        return { id, versions: [describeExample(filename, sources[`../../examples/${filename}`])] };
+      });
+      groups.push({ category, pieces });
+    }
+  }
+  return groups;
 }
 
-export function searchExamples(groups: ReturnType<typeof createExampleGroups>, category: ExampleCategory, query: string) {
+export function searchExamples(groups: ExampleGroup[], category: ExampleCategory, query: string, series = "") {
   const terms = query.toLowerCase().trim().split(/\s+/);
-  const matches = groups.map(({ category, examples }) => ({
-    category,
-    examples: examples.filter(example => terms.every(term =>
-      term.startsWith("1=") ? example.key.toLowerCase() === term : example.searchText.includes(term)
-    )),
+  const seriesNames = new Set(groups.map(group => group.series?.toLowerCase()));
+  function matchesQuery(example: Example, group: ExampleGroup) {
+    return terms.every(term => {
+      if (seriesNames.has(term)) return group.series?.toLowerCase() === term;
+      if (term.startsWith("1=")) return example.key.toLowerCase() === term;
+      return example.searchText.includes(term);
+    });
+  }
+
+  // Match all terms against the same file, then count the pieces with a matching version.
+  const matches = groups.map(group => ({
+    ...group,
+    pieces: group.pieces.map(({ id, versions }) => ({
+      id,
+      versions: versions.filter(example => matchesQuery(example, group)),
+    })).filter(piece => piece.versions.length > 0),
   }));
-  const total = matches.reduce((sum, group) => sum + group.examples.length, 0);
+
+  const counts = new Map<Category, number>();
+  for (const group of matches) {
+    counts.set(group.category, (counts.get(group.category) ?? 0) + group.pieces.length);
+  }
+  const total = (groups: ExampleGroup[]) => groups.reduce((sum, group) => sum + group.pieces.length, 0);
   const filters = [
-    { category: "exampleAll" as const, count: total },
-    ...matches.map(group => ({ category: group.category, count: group.examples.length })),
+    { category: "exampleAll" as const, count: total(matches) },
+    ...Array.from(counts, ([category, count]) => ({ category, count })),
   ];
-  const visible = matches.filter(group => group.examples.length > 0 && (category === "exampleAll" || category === group.category));
-  return { filters, visible, count: visible.reduce((sum, group) => sum + group.examples.length, 0) };
+  const seriesFilters = matches.flatMap(group => group.series ? [{ series: group.series, count: group.pieces.length }] : []);
+  const visible = matches.filter(group => group.pieces.length > 0
+    && (category === "exampleAll" || category === group.category)
+    && (category !== "exampleTranscriptions" || !series || series === group.series));
+  return { filters, seriesFilters, visible, count: total(visible) };
 }
 
-export function exampleName({ title, subtitle, filename, labels }: Example, language: Language): string {
+export function exampleLabels({ title, subtitle, filename, version }: Example, language: Language) {
   const useSubtitle = language === "zh" && !/[\u3400-\u9fff]/.test(title) && /[\u3400-\u9fff]/.test(subtitle);
   const name = useSubtitle ? subtitle : title || subtitle || filename;
-  return labels ? `${name} · ${labels[language]}` : name;
+  const text = version ? translate(language, version) : name;
+  return { text, accessibleName: version ? `${name} · ${text}` : name };
 }

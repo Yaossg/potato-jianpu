@@ -47,6 +47,7 @@ export type TranslationKey =
   | "exampleClassics"
   | "exampleSongs"
   | "exampleTranscriptions"
+  | "exampleSeries"
   | "exampleMainMelody"
   | "exampleFullScore"
   | "exampleCodex"
@@ -166,13 +167,14 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     githubSource: "Source Code",
     settings: "Settings",
     examples: "Examples",
-    exampleSearch: "Search by title, credit, file or meter",
+    exampleSearch: "Search by title, code, credit or version",
     exampleCategory: "Example category",
     exampleAll: "All",
     exampleBasics: "Basics",
     exampleClassics: "Classic melodies",
     exampleSongs: "Song collection",
     exampleTranscriptions: "Transcriptions",
+    exampleSeries: "Series",
     exampleMainMelody: "Main melody",
     exampleFullScore: "Full score",
     exampleCodex: "Works by Codex",
@@ -291,13 +293,14 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     githubSource: "Source Code",
     settings: "设置",
     examples: "示例",
-    exampleSearch: "搜索曲名、作者、文件名或拍号",
+    exampleSearch: "搜索曲名、编号、作者或版本",
     exampleCategory: "示例分类",
     exampleAll: "全部",
     exampleBasics: "基础练习",
     exampleClassics: "经典旋律",
     exampleSongs: "歌曲选编",
     exampleTranscriptions: "扒谱",
+    exampleSeries: "系列",
     exampleMainMelody: "主旋律",
     exampleFullScore: "总谱",
     exampleCodex: "Codex 作品",
