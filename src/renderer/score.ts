@@ -40,6 +40,7 @@ const LYRIC_SYLLABLE_GAP = 6;
 const PAGINATED_PAGE_CONTENT_TOP = 12;
 const MEASURE_NUMBER_HEIGHT = 20;
 const MEASURE_NUMBER_BASELINE = 14;
+const BAR_TOP_OFFSET = DIMENSIONS.baseNoteHeight + 4 - DIMENSIONS.barVerticalOffset;
 
 function fragmentEdgeX(edgeX: number, strokeWidth: number, side: "left" | "right"): number {
   const inset = strokeWidth / 2;
@@ -421,9 +422,8 @@ function renderRepeatDots(x: number, baselineY: number): string {
 }
 
 function renderBar(x: number, baselineY: number, final: boolean, repeatEnd = false): string {
-  const yOffset = DIMENSIONS.barVerticalOffset;
-  const y1 = baselineY - DIMENSIONS.baseNoteHeight - 4 + yOffset;
-  const y2 = baselineY + 4 + yOffset;
+  const y1 = baselineY - BAR_TOP_OFFSET;
+  const y2 = baselineY + 4 + DIMENSIONS.barVerticalOffset;
   if (repeatEnd) {
     return [
       renderRepeatDots(x - 8, baselineY),
@@ -441,9 +441,8 @@ function renderBar(x: number, baselineY: number, final: boolean, repeatEnd = fal
 }
 
 function renderRepeatStart(x: number, baselineY: number): string {
-  const yOffset = DIMENSIONS.barVerticalOffset;
-  const y1 = baselineY - DIMENSIONS.baseNoteHeight - 4 + yOffset;
-  const y2 = baselineY + 4 + yOffset;
+  const y1 = baselineY - BAR_TOP_OFFSET;
+  const y2 = baselineY + 4 + DIMENSIONS.barVerticalOffset;
   return [
     `<line class="bar-final" x1="${x}" y1="${y1}" x2="${x}" y2="${y2}"/>`,
     `<line class="bar-thin" x1="${x + 7}" y1="${y1}" x2="${x + 7}" y2="${y2}"/>`,
@@ -452,9 +451,8 @@ function renderRepeatStart(x: number, baselineY: number): string {
 }
 
 function renderRepeatBoth(x: number, baselineY: number): string {
-  const yOffset = DIMENSIONS.barVerticalOffset;
-  const y1 = baselineY - DIMENSIONS.baseNoteHeight - 4 + yOffset;
-  const y2 = baselineY + 4 + yOffset;
+  const y1 = baselineY - BAR_TOP_OFFSET;
+  const y2 = baselineY + 4 + DIMENSIONS.barVerticalOffset;
   return [
     renderRepeatDots(x - 8, baselineY),
     `<line class="bar-thin" x1="${x - 2}" y1="${y1}" x2="${x - 2}" y2="${y2}"/>`,
@@ -996,6 +994,21 @@ function navigationAfterId(measure: Measure, kind: "fine" | "instruction"): stri
   return `navigation-after:${kind}:${measure.range.start.offset}`;
 }
 
+function navigationAfterItem(measure: Measure, kind: "fine" | "instruction", label: string, barX: number): VerticalItem {
+  const halfWidth = textWidth(label, DIMENSIONS.navigationTextFontSize) / 2;
+  return {
+    id: navigationAfterId(measure, kind),
+    band: "navigation",
+    x1: barX - halfWidth,
+    x2: barX + halfWidth,
+    height: DIMENSIONS.navigationFontHeight,
+    // The bar baseline includes bottom padding. A long note can leave no note body under the label.
+    preferredBottom: BAR_TOP_OFFSET - DIMENSIONS.noteBottomPadding + DIMENSIONS.verticalLaneGap,
+    gap: DIMENSIONS.verticalLaneGap,
+    sourceOrder: measure.range.end.offset,
+  };
+}
+
 function collectVerticalItems(
   layout: LineLayout,
   labelOffset: number,
@@ -1172,16 +1185,12 @@ function collectVerticalItems(
     }
     const after = measure.navigationAfter ?? [];
     if (after.includes("fine")) {
-      const x = contentOffset + naturalBarX;
-      const width = textWidth("Fine", DIMENSIONS.navigationTextFontSize);
-      items.push({ id: navigationAfterId(measure, "fine"), band: "navigation", x1: x - width / 2, x2: x + width / 2, height: DIMENSIONS.navigationFontHeight, gap: DIMENSIONS.verticalLaneGap, sourceOrder: measure.range.end.offset });
+      items.push(navigationAfterItem(measure, "fine", "Fine", contentOffset + naturalBarX));
     }
     const instructions = after.filter((mark) => mark !== "fine");
     if (instructions.length > 0) {
       const labels = instructions.map(navigationAfterLabel).join(", ");
-      const x = contentOffset + naturalBarX;
-      const width = textWidth(labels, DIMENSIONS.navigationTextFontSize);
-      items.push({ id: navigationAfterId(measure, "instruction"), band: "navigation", x1: x - width / 2, x2: x + width / 2, height: DIMENSIONS.navigationFontHeight, gap: DIMENSIONS.verticalLaneGap, sourceOrder: measure.range.end.offset });
+      items.push(navigationAfterItem(measure, "instruction", labels, contentOffset + naturalBarX));
     }
   }
   return items;

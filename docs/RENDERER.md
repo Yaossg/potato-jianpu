@@ -590,7 +590,9 @@ document.
 Navigation target marks `[Segno]` and `[Coda]` render as the standard music
 symbols above the start of their measure. After-measure marks `[Fine]`,
 `[D.C.]`, `[D.S.]`, and `[To Coda]` render as italic text above the owning
-measure's end barline.
+measure's end barline. The vertical plan reserves at least one lane gap
+between the barline top and the text box, even when a sustained note or rest
+leaves only duration dashes near the barline.
 The renderer shows the written score only; it does not visually expand the
 playback/export navigation order.
 

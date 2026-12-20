@@ -1356,6 +1356,26 @@ test("renders navigation marks before and after measures", () => {
   assert.match(svg, /\.navigation-symbol \{[^}]*font-style: normal/);
 });
 
+test("keeps navigation text above the barline after sustained notes and rests", () => {
+  const result = parse([
+    "T1: [Segno] 1--- [Fine] |",
+    "T2: 1 2 3 4 |",
+    "T1: 0--- [D.S.] |",
+    "T2: 6--- |",
+    "T1: 1--- |",
+    "T2: ~6--- |",
+  ].join("\n"));
+  assert.equal(result.ok, true);
+  for (const options of [{}, { justifyMode: "all" }, { pageWidth: 100 }]) {
+    const svg = renderSvg(result.value, options);
+    const bars = [...svg.matchAll(/<line class="bar-thin" x1="([^"]+)" y1="([^"]+)"/g)];
+    const ds = svg.match(/<text class="navigation-instruction" x="([^"]+)" y="([^"]+)" text-anchor="middle">D\.S\.<\/text>/);
+    assert.equal(ds[1], bars[2][1], "D.S. should be centered over its barline");
+    assert.ok(Number(ds[2]) + 8 <= Number(bars[2][2]), "D.S. should clear the barline after a rest");
+    assert.ok(navigationY(svg, "Fine") + 8 <= Number(bars[0][2]), "Fine should clear the barline after a held note");
+  }
+});
+
 test("keeps navigation marks visible on horizontally scaled output", () => {
   const result = parse("[Segno] 1 | 2 | 3 [D.S.] | 4 [Fine]");
   assert.equal(result.ok, true);
