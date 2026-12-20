@@ -7,6 +7,8 @@ export interface VerticalItem {
   x2: number;
   height: number;
   gap?: number;
+  bodyGap?: number;
+  sideAnchor?: { id: string; top: number };
   horizontalGap?: number;
   preferredBottom?: number;
   sourceOrder?: number;
@@ -60,8 +62,8 @@ function horizontalOverlap(left: VerticalItem | VerticalPlacement, right: Vertic
   return left.x1 < right.x2 + gap && right.x1 < left.x2 + gap;
 }
 
-function verticalOverlap(left: VerticalPlacement, right: VerticalPlacement): boolean {
-  return left.bottom < right.top && right.bottom < left.top;
+function obstacleTop(placed: VerticalPlacement, item: VerticalItem): number {
+  return item.sideAnchor?.id === placed.id ? item.sideAnchor.top : placed.top;
 }
 
 function stableItems(items: VerticalItem[]): VerticalItem[] {
@@ -120,8 +122,9 @@ export function planVerticalLine(input: VerticalItem[]): VerticalLinePlan {
         if (!horizontalOverlap(item, placed, horizontalGap)) {
           continue;
         }
-        const gap = Math.max(item.gap ?? 0, placedItem.gap ?? 0);
-        bottom = Math.max(bottom, placed.top + gap);
+        const requestedGap = placed.band === "body" ? item.bodyGap ?? item.gap : item.gap;
+        const gap = Math.max(requestedGap ?? 0, placedItem.gap ?? 0);
+        bottom = Math.max(bottom, obstacleTop(placed, item) + gap);
         if (item.band === placed.band) {
           lane = Math.max(lane, placed.lane + 1);
         }
@@ -159,7 +162,8 @@ export function planVerticalLine(input: VerticalItem[]): VerticalLinePlan {
         continue;
       }
       const horizontalGap = Math.max(leftItem.horizontalGap ?? 0, rightItem.horizontalGap ?? 0);
-      if (horizontalOverlap(left, right, horizontalGap) && verticalOverlap(left, right)) {
+      const verticalOverlap = left.bottom < obstacleTop(right, leftItem) && right.bottom < obstacleTop(left, rightItem);
+      if (horizontalOverlap(left, right, horizontalGap) && verticalOverlap) {
         collisions.push({ lowerId: left.bottom <= right.bottom ? left.id : right.id, upperId: left.bottom <= right.bottom ? right.id : left.id });
       }
     }

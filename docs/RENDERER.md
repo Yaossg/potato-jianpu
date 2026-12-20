@@ -280,8 +280,9 @@ Renderer dimensions are centralized in the `DIMENSIONS` object:
 | `hairpinStrokeWidth` | `1.8` | Hairpin stroke width included in its planned box |
 | `hairpinTransitionGap` | `6` | Horizontal gap between opposite hairpins that meet on one note |
 | `ornamentFontSize` | `22` | SMuFL ornament font size |
-| `ornamentHeight` | `22` | Conservative SMuFL glyph-box height |
-| `verticalLaneGap` | `4` | Minimum clearance between overlapping upper items |
+| `ornamentHeight` | `12` | Height reserved for SMuFL ornaments, including descent |
+| `ornamentTextDescent` | `2` | Reserved depth below the SMuFL ornament baseline |
+| `verticalLaneGap` | `4` | Default clearance between overlapping upper items |
 | `navigationFontHeight` | `28` | Conservative maximum navigation glyph-box height |
 | `trillExtensionStartOffset` | `9` | Long-trill path offset right of the note center |
 | `trillExtensionEndGap` | `8` | Gap before the next onset or measure barline |
@@ -293,7 +294,9 @@ Renderer dimensions are centralized in the `DIMENSIONS` object:
 | `slideArrowHalfWidth` | `2` | Half-width of the slide arrowhead base |
 | `slideXOffset` | `8` | Horizontal offset from the source note center to the slide arc |
 | `slideLowYOffset` | `15` | Vertical offset from the source note baseline to the low end of a slide arc |
+| `slideBodyInset` | `6` | Distance a slide can extend into the note's upper-right corner |
 | `slideRightWidth` | `4` | Extra spacing that keeps duration dashes clear of a slide mark |
+| `graceBodyInset` | `2` | Distance a grace group can extend into the upper corner beside its note |
 | `graceLowOctaveArcOffset` | `1.4` | Horizontal arc-end clearance from a lower-octave grace dot |
 
 These constants are not yet exposed as a public theme API.
@@ -661,6 +664,23 @@ source line breaks split a hairpin, the renderer draws a separate
 complete hairpin on each visual line.
 
 ### Ornaments
+
+The note body already reserves space above digits and upper octave dots.
+Ornaments use that space without an extra gap. Intervening ties and stacked
+ornaments keep the usual 4-unit clearance. Fermatas, mordents, turns, and
+trills share a baseline 26 units above a plain note's baseline, rising 5 units
+per upper octave dot. Their 22-unit font size determines the horizontal
+reservation. The 12-unit vertical box covers the visible Bravura glyphs and
+keeps dynamics and slurs close to them.
+
+Slides and both before and after grace groups align with the digit beside
+them. Upper octave dots above that digit do not lift these marks. On a chord,
+grace groups follow the top digit, including any spacing for dots between
+chord members. The lowest point of either slide direction sits 18 units
+above the digit baseline. A grace group and its arc
+move down together by 2 units unless a leading grace arc would meet an
+accidental on the top digit. A tie or another mark that raises the placement
+also prevents either inset.
 
 Fermatas written as `(.)` render above their attached note, chord, rest, or
 drum note with the SMuFL fermata-above glyph. Playback and export extend the

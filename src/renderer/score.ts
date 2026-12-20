@@ -216,15 +216,26 @@ function renderTrillExtension(startX: number, endX: number, y: number): string {
   return `<path class="ornament trill-extension" d="${commands.join(" ")}"/>`;
 }
 
+function sideAnchorHeight(note: PitchNote): number {
+  // Dots within a chord move the top digit. Only the dots above that digit sit beside the ornament.
+  const topDots = Math.max(0, note.chord[0]?.octave ?? 0);
+  return chordHeight(note) - topDots * DIMENSIONS.octaveSpacing;
+}
+
+function sideOrnamentShift(note: PitchNote, placement: VerticalPlacement | undefined, intrinsicBottom: number, inset: number): number {
+  if (!placement) return 0;
+  // Only use the empty corner of the attached note. Keep the full clearance over ties and other marks.
+  const bottom = placement.anchor === sideAnchorHeight(note) ? placement.anchor - inset : placement.anchor;
+  return Math.max(0, bottom - intrinsicBottom);
+}
+
 function renderOrnament(note: Note, x: number, y: number, ornamentEndX: number, placement?: VerticalPlacement): string {
   if (!note.ornament) {
     return "";
   }
   const maxOffset = note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0;
   const centerX = x + maxOffset;
-  const markY = placement
-    ? y - placement.anchor - DIMENSIONS.ornamentTextDescent
-    : y - chordHeight(note) - DIMENSIONS.verticalLaneGap - DIMENSIONS.ornamentTextDescent;
+  const markY = y - (placement?.anchor ?? chordHeight(note)) - DIMENSIONS.ornamentTextDescent;
   if (note.ornament.kind === "fermata") {
     return `<text class="ornament fermata smufl-symbol" x="${centerX}" y="${markY}" text-anchor="middle">${SMUFL_SYMBOLS.fermataAbove}</text>`;
   }
@@ -232,8 +243,9 @@ function renderOrnament(note: Note, x: number, y: number, ornamentEndX: number, 
     return "";
   }
   if (note.ornament.kind === "grace") {
-    const intrinsicBottom = graceVerticalBounds(note).bottom;
-    const shift = Math.max(0, (placement?.anchor ?? intrinsicBottom) - intrinsicBottom);
+    const aboveAccidental = note.ornament.placement === "before" && note.chord[0]?.accidental !== undefined;
+    const inset = aboveAccidental ? 0 : DIMENSIONS.graceBodyInset;
+    const shift = sideOrnamentShift(note, placement, graceVerticalBounds(note).bottom, inset);
     return renderGracePitches(note, x, y - shift);
   }
   if (note.ornament.kind === "slide") {
@@ -897,44 +909,47 @@ function ornamentItem(entry: NaturalLineEntry): VerticalItem | undefined {
   }
   const accidental = note.kind === "pitch" ? maxAccidentalOffset(note.chord) : 0;
   const centerX = entry.x + accidental;
+  const common = {
+    id: `ornament:${note.index}`,
+    band: "ornament",
+    sideAnchor: note.kind === "pitch" && (note.ornament.kind === "grace" || note.ornament.kind === "slide")
+      ? { id: `body:${note.index}`, top: sideAnchorHeight(note) }
+      : undefined,
+    // The note box already leaves room above digits and octave dots.
+    bodyGap: 0,
+    gap: DIMENSIONS.verticalLaneGap,
+    sourceOrder: note.range.start.offset,
+  } as const;
   if (note.ornament.kind === "grace") {
     if (note.kind !== "pitch") {
       return undefined;
     }
     const bounds = graceVerticalBounds(note);
     return {
-      id: `ornament:${note.index}`,
-      band: "ornament",
+      ...common,
       x1: entry.x - ornamentLeftWidthOf(note) - DIMENSIONS.graceNoteGap,
       x2: entry.x + ornamentRightWidthOf(note) + DIMENSIONS.graceNoteGap,
       height: bounds.height,
-      gap: DIMENSIONS.verticalLaneGap,
       preferredBottom: bounds.bottom,
-      sourceOrder: note.range.start.offset,
     };
   }
   if (note.ornament.kind === "slide") {
     return {
-      id: `ornament:${note.index}`,
-      band: "ornament",
+      ...common,
       x1: centerX + DIMENSIONS.slideXOffset,
       x2: centerX + DIMENSIONS.slideXOffset + DIMENSIONS.slideRadius + DIMENSIONS.slideArrowHalfWidth,
       height: DIMENSIONS.slideLowYOffset,
-      gap: DIMENSIONS.verticalLaneGap,
-      sourceOrder: note.range.start.offset,
     };
   }
+  const halfWidth = DIMENSIONS.ornamentFontSize / 2;
   return {
-    id: `ornament:${note.index}`,
-    band: "ornament",
-    x1: centerX - DIMENSIONS.ornamentHeight / 2,
+    ...common,
+    x1: centerX - halfWidth,
     x2:
       note.ornament.kind === "trill" && note.ornament.extension === "wavy" && note.duration.dashes > 0
-        ? Math.max(centerX + DIMENSIONS.ornamentHeight / 2, entry.ornamentEndX)
-        : centerX + DIMENSIONS.ornamentHeight / 2,
+        ? Math.max(centerX + halfWidth, entry.ornamentEndX)
+        : centerX + halfWidth,
     height: DIMENSIONS.ornamentHeight,
-    gap: DIMENSIONS.verticalLaneGap,
-    sourceOrder: note.range.start.offset,
   };
 }
 
@@ -1423,7 +1438,7 @@ function renderLine(
         const intrinsicBottom = direction > 0
           ? DIMENSIONS.slideLowYOffset
           : DIMENSIONS.slideLowYOffset - DIMENSIONS.slideArrowLength;
-        const shift = Math.max(0, (placement?.anchor ?? intrinsicBottom) - intrinsicBottom);
+        const shift = sideOrnamentShift(entry.note, placement, intrinsicBottom, DIMENSIONS.slideBodyInset);
         parts.push(renderSlide(entry.x + maxAccidentalOffset(entry.note.chord), entry.y - shift, direction));
       }
     }

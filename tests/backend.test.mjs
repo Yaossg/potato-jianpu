@@ -113,9 +113,9 @@ test("renders deterministic opaque PNG output with bundled fonts", () => {
   assert.equal(result.ok, true);
   const svg = renderSvg(result.value, { pageWidth: 320, background: "#ff8080" });
   const png = renderPngBytes(svg);
-  assert.deepEqual(pngDimensions(png), { width: 640, height: 380 });
+  assert.deepEqual(pngDimensions(png), { width: 640, height: 352 });
   assert.equal(pngHasOnlyOpaquePixels(png), true);
-  assert.equal(createHash("sha256").update(png).digest("hex"), "dea4951e16878471fa7a5e5269cd6482f4323497e0f64d3653820831af3bad9d");
+  assert.equal(createHash("sha256").update(png).digest("hex"), "d4ca558b1bd7c0a6aa66bd420e72bc3282a41e410d5fcb0bab0431572d59537c");
   assert.equal(pngHasOnlyOpaquePixels(renderPngBytes(renderSvg(result.value, { pageWidth: 320 }), { background: "#ff8080", scale: 1 })), true);
   assert.throws(
     () => renderPngBytes(renderSvg(result.value, { pageWidth: 320 }), { background: "rgba(255, 0, 0, 0.5)", scale: 1 }),

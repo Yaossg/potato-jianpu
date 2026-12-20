@@ -15,6 +15,25 @@ test("vertical planner reuses height for disjoint intervals", () => {
   assert.equal(plan.collisions.length, 0);
 });
 
+test("a compact body gap preserves clearance between overlapping ornaments", () => {
+  const ornament = { band: "ornament", x1: 0, x2: 20, height: 12, bodyGap: 0, gap: 4 };
+  const plan = planVerticalLine([body, { ...ornament, id: "first" }, { ...ornament, id: "second" }]);
+  const first = plan.placements.get("first");
+  assert.equal(first.bottom, body.height);
+  assert.equal(plan.placements.get("second").bottom, first.top + 4);
+});
+
+test("only the side ornament uses its anchor's digit height", () => {
+  const plan = planVerticalLine([
+    { ...body, height: 34 },
+    { id: "slide", band: "ornament", x1: 15, x2: 25, height: 15, sideAnchor: { id: body.id, top: 24 } },
+    { id: "other", band: "velocity", x1: 0, x2: 10, height: 14, gap: 4 },
+  ]);
+  assert.equal(plan.placements.get("slide").bottom, 24);
+  assert.equal(plan.placements.get("other").bottom, 38);
+  assert.deepEqual(plan.collisions, []);
+});
+
 test("vertical planner follows semantic band order for collisions", () => {
   const plan = planVerticalLine([
     body,

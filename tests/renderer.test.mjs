@@ -821,6 +821,20 @@ test("renders conventional mordent glyphs and keeps ornaments spaced", () => {
   assert.ok(noteX(svg, 1) - noteX(svg, 0) >= 24);
 });
 
+test("aligns ornament glyphs close to notes and clear of octave dots and ties", () => {
+  for (const mark of ["(.)", "(^)", "(v)", "(z)", "(s)", "(tr)"]) {
+    const result = parse(`1${mark} 1'${mark} 1${mark} ~1 |`);
+    assert.equal(result.ok, true, mark);
+    const svg = renderSvg(result.value);
+    const marks = [...svg.matchAll(/<text class="ornament \w+ smufl-symbol" x="[^"]+" y="([^"]+)"/g)];
+    const [plain, high, tied] = marks.map((match) => Number(match[1]));
+    assert.equal(notePosition(svg, 0).y - plain, 26, mark);
+    assert.equal(notePosition(svg, 1).y - high, 31, mark);
+    const tieTop = Math.min(...pathYValues(tiePaths(svg)[0]));
+    assert.ok(tied + 2 <= tieTop - 4, `${mark} should clear the tie`);
+  }
+});
+
 test("renders fermatas above notes, chords, rests, and drums", () => {
   const result = parse("1(.) {1 3 5}(.) 0(.) X(.)");
   assert.equal(result.ok, true);
@@ -844,22 +858,21 @@ test("renders whole-chord ornaments above the chord", () => {
 });
 
 test("renders rising, falling, and horizontally scaled slide segments", () => {
-  const result = parse("1(~) 5 5(~) 1");
+  const result = parse("1(~) 5 5(~) 1 | 1'(~) 5' 5''(~) 1'' |");
   assert.equal(result.ok, true);
   const svg = renderSvg(result.value);
   const paths = slidePaths(svg);
-  assert.equal(paths.length, 2);
+  assert.equal(paths.length, 4);
   assert.match(paths[0], / A[^ ]+,[^ ]+ 0 0 0 /, "rising slide should use an upward quarter-circle arc");
   assert.match(paths[1], / A[^ ]+,[^ ]+ 0 0 1 /, "falling slide should use a downward quarter-circle arc");
   const arrows = slideArrowPaths(svg);
-  assert.equal(arrows.length, 2);
-  assert.deepEqual(pathEnd(paths[0]), arrowBaseCenter(arrows[0]));
-  assert.deepEqual(pathEnd(paths[1]), arrowBaseCenter(arrows[1]));
-  for (const [sourceIndex, slideIndex] of [[0, 0], [2, 1]]) {
-    const source = notePosition(svg, sourceIndex);
-    const points = [pathStart(paths[slideIndex]), pathEnd(paths[slideIndex]), ...pathPoints(arrows[slideIndex])];
+  assert.equal(arrows.length, paths.length);
+  for (const [index, path] of paths.entries()) {
+    const source = notePosition(svg, index * 2);
+    assert.deepEqual(pathEnd(path), arrowBaseCenter(arrows[index]));
+    const points = [pathStart(path), pathEnd(path), ...pathPoints(arrows[index])];
     assert.ok(Math.min(...points.map(([x]) => x)) > source.x, "slide mark should stay to the right of its source note");
-    assert.ok(Math.max(...points.map(([, y]) => y)) <= source.y - 12, "slide mark should stay in the source note's upper-right area");
+    assert.equal(source.y - Math.max(...points.map(([, y]) => y)), 18, "upper dots should not lift either slide direction");
   }
 
   const narrow = parse("1 2 3 4(~) | 5 6 7 1'");
@@ -910,6 +923,7 @@ test("renders long trill extensions within their visual duration slots", () => {
   );
   assert.equal(nextOnsetExtension.startX, noteX(beforeNoteSvg, 0) + 9);
   assert.equal(nextOnsetExtension.endX, noteX(beforeNoteSvg, 1) - 8);
+  assert.equal(notePosition(beforeNoteSvg, 0).y - trillGlyphY, 26);
   assert.equal(nextOnsetExtension.startY, trillGlyphY - 4);
   assert.equal(nextOnsetExtension.startY, nextOnsetExtension.endY);
   assert.match(nextOnsetExtension.path, / Q/);
@@ -981,6 +995,9 @@ test("renders grace ornaments beside their anchor notes", () => {
       endY: Number(match[5]),
     }));
   assert.equal(graceArcs.length, 2);
+  const beforeOffset = notePosition(svg, 0).y - graceArcs[0].endY;
+  assert.ok(Math.abs(beforeOffset - 18) < 0.5);
+  assert.equal(notePosition(svg, 1).y - graceArcs[1].startY, beforeOffset);
   assert.ok(Math.abs(graceArcs[0].startX - beforeGrace.underlineMiddleX) < 0.0001);
   assert.ok(Math.abs(graceArcs[0].startY - beforeGrace.underlineBottomY) < 0.0001);
   assert.ok(Math.abs(graceArcs[1].endX - afterGrace.underlineMiddleX) < 0.0001);
@@ -990,6 +1007,45 @@ test("renders grace ornaments beside their anchor notes", () => {
   assert.equal(graceArcs[1].endX - graceArcs[1].startX, graceArcs[1].radius);
   assert.equal(graceArcs[1].startY - graceArcs[1].endY, graceArcs[1].radius);
   assert.ok(noteX(svg, 2) - noteX(svg, 1) > 24);
+});
+
+test("anchors both grace directions to the top digit independently of its upper dots", () => {
+  for (const grace of ["(<2)", "(>2)"]) {
+    const result = parse(`1${grace} 1''${grace} {1 3'}${grace} {1' 3'}${grace} |`);
+    assert.equal(result.ok, true);
+    const svg = renderSvg(result.value);
+    const arcs = [...svg.matchAll(/class="ornament grace-arc" d="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(arcs.length, 4);
+    for (const [index, arc] of arcs.entries()) {
+      const arcY = Math.max(pathStart(arc)[1], pathEnd(arc)[1]);
+      assert.ok(Math.abs(notePosition(svg, index).y - arcY - 18) < 0.5, `${grace} on note ${index}`);
+    }
+  }
+});
+
+test("leaves space for an accidental under a leading grace arc", () => {
+  const result = parse("1(<2) #1'(<2) b1(<2) #1''(>2) |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  const [plain, sharp, flat, trailing] = [...svg.matchAll(/class="grace-note-group" transform="translate\([^,]+, ([^)]+)\)/g)]
+    .map((match) => Number(match[1]));
+  assert.equal(sharp, plain - 2);
+  assert.equal(flat, sharp);
+  assert.equal(trailing, plain);
+});
+
+test("keeps the full clearance when a tie raises a grace group", () => {
+  const result = parse("1''(>2) ~1'' 3(<2) ~3 |");
+  assert.equal(result.ok, true);
+  const svg = renderSvg(result.value);
+  const arcs = [...svg.matchAll(/class="ornament grace-arc" d="([^"]+)"/g)].map((match) => match[1]);
+  const ties = tiePaths(svg);
+  assert.equal(arcs.length, 2);
+  assert.equal(ties.length, 2);
+  for (const [index, tie] of ties.entries()) {
+    const underlineY = Math.min(pathStart(arcs[index])[1], pathEnd(arcs[index])[1]);
+    assert.ok(underlineY + 4 <= Math.min(...pathYValues(tie)));
+  }
 });
 
 test("keeps before and after grace ornament spacing symmetric", () => {
@@ -1376,7 +1432,7 @@ test("keeps fermatas clear of ties at each attachment shape", () => {
         .filter((top) => top >= fermataY),
     );
     assert.ok(Number.isFinite(fermataY), source);
-    assert.ok(fermataY + 4 <= tieTop - 4, `${source} should keep the fermata clear of the tie`);
+    assert.ok(fermataY + 2 <= tieTop - 4, `${source} should keep the fermata clear of the tie`);
   }
 });
 
@@ -1385,14 +1441,14 @@ test("stacks tie ornament velocity and hairpin by semantic priority", () => {
   assert.equal(result.ok, true);
   const svg = renderSvg(result.value);
   const tieTop = Math.min(...pathYValues(tiePaths(svg)[0]));
-  const fermataBottom = Number(svg.match(/<text class="ornament fermata smufl-symbol" x="[^"]+" y="([^"]+)"/)?.[1]) + 4;
+  const fermataBottom = Number(svg.match(/<text class="ornament fermata smufl-symbol" x="[^"]+" y="([^"]+)"/)?.[1]) + 2;
   const velocityBottom = Number(svg.match(/<text class="velocity" x="[^"]+" y="([^"]+)"[^>]*>f<\/text>/)?.[1]) + 3;
   const hairpinBottom = Math.max(
     ...[...svg.matchAll(/<line class="hairpin" x1="[^"]+" y1="([^"]+)" x2="[^"]+" y2="([^"]+)"\/>/g)]
       .flatMap((match) => [Number(match[1]), Number(match[2])]),
   );
   assert.ok(fermataBottom <= tieTop - 4);
-  assert.ok(velocityBottom <= fermataBottom - 4);
+  assert.equal(velocityBottom, fermataBottom - 12 - 4);
   assert.ok(hairpinBottom <= velocityBottom - 4);
 });
 
