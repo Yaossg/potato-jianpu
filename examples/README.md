@@ -65,7 +65,7 @@ files. A dash under **Main melody** means only the full score is available.
 
 | Code | Title | Main melody | Full score |
 | --- | --- | --- | --- |
-| S1-00 | The Block World | [Piano melody](the-block-world-main-melody.jpu) | [Piano melody and chord voicings](the-block-world-full-score.jpu) with a sustained layer entering on the reprise |
+| S1-00 | The Block World | — | [Piano melody and chord voicings](the-block-world-full-score.jpu) with a sustained layer entering on the reprise |
 | S1-01 | Lonely Afternoon | [Top notes of the intro chords](lonely-afternoon-main-melody.jpu) leading into the melody and guitar solo | [48-bar repeat](lonely-afternoon-full-score.jpu) with electric piano, guitar, bass and six percussion parts |
 | S1-05 | Memories | [Low piano figure in bars 5–6](memories-main-melody.jpu) linking the opening and the theme | [Six-bar piano introduction](memories-full-score.jpu) followed by a repeated 16-bar section with strings and percussion |
 | S1-08 | Heroes | [Three repeated phrases](heroes-main-melody.jpu) with alternate endings in the middle section | [Piano theme](heroes-full-score.jpu) joined by drums, bass, strings and a higher piano line |
@@ -96,7 +96,7 @@ files. A dash under **Main melody** means only the full score is available.
 | Code | Title | Main melody | Full score |
 | --- | --- | --- | --- |
 | S4-OP | Aqua Velvet | [Dotted rhythms and cross-measure ties](aqua-velvet-main-melody.jpu) | [Piano, strings, synth bass and percussion](aqua-velvet-full-score.jpu) |
-| S4-ED | Ancient Wilds | — | [D.S. al Coda jump](ancient-wilds-full-score.jpu) shared by three parts with a closing diminuendo |
+| S4-ED | Ancient Wilds | [D.S. al Coda jump](ancient-wilds-main-melody.jpu) shared by three melodic parts | [96-bar full score](ancient-wilds-full-score.jpu) adding piano chords, strings and drums |
 
 #### BSMC
 
