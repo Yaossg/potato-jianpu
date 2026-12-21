@@ -16,7 +16,7 @@ const pngAndWavSamples = new Set([
   "drums.jpu",                    // Percussion tracks
   "triplets.jpu",                 // Triplets against a steady bass
   "ode-to-joy.jpu",               // Chinese lyrics, ties and repeats
-  "the-block-world-full-score.jpu", // Chords, dynamics and multiple instruments
+  "warm-hut-full-score.jpu", // Chords, dynamics and multiple instruments
 ]);
 
 test("the selected PNG and WAV examples exist", () => {

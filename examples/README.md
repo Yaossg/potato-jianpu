@@ -59,19 +59,37 @@ Each series of music by 鸡排ZOPN lists opening themes (OP), numbered pieces,
 then ending themes (ED). Follow the links in either column to open the `.jpu`
 files. A dash under **Main melody** means only the full score is available.
 
-[S1](#s1) · [S3](#s3) · [S4](#s4) · [BSMC](#bsmc) · [BSMCF](#bsmcf)
+[S1](#s1) · [S2](#s2) · [S3](#s3) · [S4](#s4) · [BSMC](#bsmc) · [BSMCF](#bsmcf)
 
 #### S1
 
 | Code | Title | Main melody | Full score |
 | --- | --- | --- | --- |
 | S1-00 | The Block World | [Piano melody](the-block-world-main-melody.jpu) | [Piano melody and chord voicings](the-block-world-full-score.jpu) with a sustained layer entering on the reprise |
+| S1-01 | Lonely Afternoon | [Top notes of the intro chords](lonely-afternoon-main-melody.jpu) leading into the melody and guitar solo | [48-bar repeat](lonely-afternoon-full-score.jpu) with electric piano, guitar, bass and six percussion parts |
+| S1-05 | Memories | [Low piano figure in bars 5–6](memories-main-melody.jpu) linking the opening and the theme | [Six-bar piano introduction](memories-full-score.jpu) followed by a repeated 16-bar section with strings and percussion |
+| S1-08 | Heroes | [Three repeated phrases](heroes-main-melody.jpu) with alternate endings in the middle section | [Piano theme](heroes-full-score.jpu) joined by drums, bass, strings and a higher piano line |
+| S1-09 | Redstone tune | [Four-bar bass solo](redstone-tune-main-melody.jpu) between the opening phrase and the offbeat melody | [Two square-wave lines](redstone-tune-full-score.jpu) over synth bass, claps and short drum hits |
+| S1-20 | After Stories | [Eight-bar piano theme](after-stories-main-melody.jpu) played twice with an implicit repeat start | [Piano chords, strings and bass](after-stories-full-score.jpu) with a rising bass line in the last measure |
+
+#### S2
+
+| Code | Title | Main melody | Full score |
+| --- | --- | --- | --- |
+| S2-03 | Killer's Game | [Dotted rhythms and sixteenth-note runs](killers-game-main-melody.jpu) at 120 BPM | [Alternate endings](killers-game-full-score.jpu) preserving the piano and percussion changes between passes |
+| S2-12 | Final Way | [Low opening riff](final-way-main-melody.jpu) followed by the high synth melody from the arrangement | [Distorted guitar and sustained synth lines](final-way-full-score.jpu) over bass and a changing drum pattern |
 
 #### S3
 
 | Code | Title | Main melody | Full score |
 | --- | --- | --- | --- |
 | S3-OP | Burning Field | [Pickup notes, ties and octave marks](burning-field-main-melody.jpu) | [Bass and drum introduction](burning-field-full-score.jpu) with a sustained lead note at the end |
+| S3-01 | Ancient Tale | [Two-note pickup](ancient-tale-main-melody.jpu) and a repeated piano theme with alternate endings | [Piano voices, sustained strings and percussion](ancient-tale-full-score.jpu) across two passes |
+| S3-06 | Warm Hut | — | [Piano in F](warm-hut-full-score.jpu) with B naturals in the accompaniment and strings entering in bar 11 |
+| S3-09 | Magic Dance | [Melody from bar 5](magic-dance-main-melody.jpu) with chromatic turns and syncopated rests | [Octave doubling and offbeat chords](magic-dance-full-score.jpu) over bass, drums and alternating cymbals |
+| S3-16 | Fire Flake Flame | [Guitar and piano melody](fire-flake-flame-main-melody.jpu) with a two-pass opening and a three-pass second section | [Two overlapping themes](fire-flake-flame-full-score.jpu) with plucked notes, strings, bass and percussion |
+| S3-20 | Bright Future | [D.C. jump to the opening](bright-future-main-melody.jpu) bringing back a dotted theme and a fast guitar passage | [Piano and guitar leads](bright-future-full-score.jpu) with high bell responses, layered bass and percussion |
+| S3-ED | New Beginning | [Piano theme](new-beginning-main-melody.jpu) with handoffs to the synth and electric guitar | [128-bar arrangement](new-beginning-full-score.jpu) with a returning piano theme and layered synth and guitar parts |
 
 #### S4
 
@@ -87,7 +105,11 @@ files. A dash under **Main melody** means only the full score is available.
 | BSMC-OP1 | Blocky Heroes | [Naturals, repeated notes and dense sixteenth notes](blocky-heroes-main-melody.jpu) | [Bass introduction](blocky-heroes-full-score.jpu), lead synth and high guitar responses |
 | BSMC-OP2 | Hot Dance | [Low pickup notes and accidentals](hot-dance-main-melody.jpu) in a returning theme at 132 BPM | [Square and sawtooth leads](hot-dance-full-score.jpu) trading phrases over bass and six percussion parts |
 | BSMC-OP3 | Face to the Truth | [Four-bar introduction](face-to-the-truth-main-melody.jpu) and short contrasting phrases at 170 BPM | [Piano taking over the guitar melody](face-to-the-truth-full-score.jpu) in bars 13–20 before the final riff |
+| BSMC-OP4 | ICE WILL | [Sixteenth-note arpeggios](ice-will-main-melody.jpu), syncopation and a high-register second theme | [Plucked strings, piano and synth](ice-will-full-score.jpu) over a syncopated bass and drums |
+| BSMC-14 | Kaidou | [Guitar and synth phrases](kaidou-main-melody.jpu) ending on a single A | [Alternate endings](kaidou-full-score.jpu) preserving all 89 bars of guitar and synth playback |
 | BSMC-28 | Mask | [Sixteenth-note patterns and changes of register](mask-main-melody.jpu) | [Piano taking over the melody](mask-full-score.jpu) while the electric guitar sustains a note |
+| BSMC-ED2 | Flowers | [Short offbeat replies](flowers-main-melody.jpu) and sustained notes at the end of each phrase | [Two synth voices](flowers-full-score.jpu), piano, bass, strings and bells with five percussion parts |
+| BSMC-ED3 | Morning Star | [Two-beat pickup](morning-star-main-melody.jpu) and a sustained note tied into two different endings | [Electric piano and synth](morning-star-full-score.jpu) exchanging the lead |
 
 #### BSMCF
 
@@ -95,6 +117,7 @@ files. A dash under **Main melody** means only the full score is available.
 | --- | --- | --- | --- |
 | BSMCF-OP | Shining from the Underground | [Measure octave prefixes and dotted durations](shining-from-the-underground-main-melody.jpu) | [Melody moving from bells](shining-from-the-underground-full-score.jpu) to a bass riff and synth lead |
 | BSMCF-13 | Together | [D.S. al Coda jump](together-main-melody.jpu) in the first track coordinating the theme, countermelody and solo | [Synth counterpoint](together-full-score.jpu), sixteenth-note bass and four percussion tracks |
+| BSMCF-ED | Heavy Rain | [Guitar line in D minor](heavy-rain-main-melody.jpu) with a blues inflection and four variations on the closing phrase | [One-bar count-in](heavy-rain-full-score.jpu) followed by two guitar parts, bass and six percussion tracks |
 
 ### Works by Codex
 
