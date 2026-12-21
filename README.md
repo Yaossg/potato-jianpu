@@ -17,7 +17,7 @@
 - 浏览器支持打开和保存 `.jpu` 文件
 - 浏览器播放时高亮当前音符，并支持点击预览中的音符开始播放
 - 使用 Astro Starlight 和 MDX 构建的文档站
-- [示例乐谱](examples/README.md)和按系列整理的[扒谱索引](examples/README.md#transcriptions)
+- [示例乐谱](examples/README.md)
 - 使用 Node 内置测试运行器测试解析器、渲染器、播放器、后端、CLI 和示例
 
 播放和 WAV/MP3 导出使用 SpessaSynth，以及随项目提供的 GeneralUser GS 2.0.3 采样音色库。浏览器在首次使用时加载约 32 MB 的音色库；CLI 导出使用本地副本。
@@ -99,7 +99,7 @@ Current status:
 - frontend `.jpu` open/save
 - browser playback with current-note highlighting and click-to-play preview notes
 - Astro Starlight documentation site built from MDX
-- [example scores](examples/README.md) and a [transcription index by series](examples/README.md#transcriptions)
+- [example scores](examples/README.md)
 - Node built-in test runner for parser, renderer, player, backend, CLI, and examples
 
 Playback and WAV/MP3 export use SpessaSynth with the bundled GeneralUser GS

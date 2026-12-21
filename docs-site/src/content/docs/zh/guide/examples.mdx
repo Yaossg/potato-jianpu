@@ -5,18 +5,17 @@ docId: guide-examples
 sectionIds:
   - using-examples
   - example-catalog
-  - transcriptions
-  - study-exercises
 ---
 
 import RelatedLinks from '../../../../components/RelatedLinks.astro';
-import TranscriptionTable from '../../../../components/TranscriptionTable.astro';
 
 浏览器 App 的“示例”菜单会载入仓库 `examples/` 目录中随附的同一批 `.jpu` 文件。先把一份示例载入编辑器；如果要保留原始内容，用“保存”创建副本，然后编辑源码并通过诊断和预览探索记谱方式。
 
 ## 使用示例
 
 在“示例”面板中选择分类，或用空格组合搜索词。例如，搜索 `李健 4/4` 可以找到《贝加尔湖畔》，搜索 `1=F` 可以查看所有采用该调号的示例。选择“全部”可跨分类搜索。浏览器 App 会在替换已有草稿前要求确认。
+
+也可以使用 `?example=<名称>`（带不带 `.jpu` 均可）链接直接打开内置示例，例如 `?example=ode-to-joy`。通过链接打开时，在动手编辑前不会覆盖本地已保存的草稿。
 
 ## 示例目录
 
@@ -43,26 +42,6 @@ import TranscriptionTable from '../../../../components/TranscriptionTable.astro'
 | Codex 作品 | `sunny-skips.jpu` | `2/4` 拍的长笛与吉他声部及附点节奏。 |
 | Codex 作品 | `epic-begin.jpu` | 圆号、弦乐与稳定的反拍鼓点。 |
 | Codex 作品 | `epic-end.jpu` | 双簧管、竖琴与半拍感鼓点。 |
-
-## 扒谱
-
-点击下表中的**主旋律**或**总谱**，即可下载对应的 `.jpu` 文件。部分曲目仅提供总谱。要直接在浏览器编辑器中打开乐谱，选择**示例** → **扒谱**，再按系列筛选或搜索编号。例如，输入 `BSMCF-13` 可以找到《Together》。
-
-每个系列先列片头曲（`OP`），再按数字编号排列曲目，最后列片尾曲（`ED`）。
-
-<TranscriptionTable />
-
-### 对照听谱练习
-
-| 曲目 | 练习方法 |
-| --- | --- |
-| Burning Field | 在主旋律中找出弱起、延音线和八度标记。听总谱中的贝斯与鼓组引子，再数一数主奏的尾音持续了几拍。 |
-| Aqua Velvet | 打出附点节奏，跟着延音线跨过小节线。在合成贝斯和打击乐的伴奏中分辨钢琴与弦乐。 |
-| Ancient Wilds | 先在主旋律谱中找出三个声部重叠的乐句，再对照总谱听钢琴和弦、弦乐铺底与鼓组的编配。 |
-| Blocky Heroes | 找出还原记号和连续同音的十六分音符。听完贝斯引子，再听高音吉他如何应答合成器。 |
-| Mask | 跟着十六分音符音型切换音区。找到电吉他持续发声、钢琴接回主旋律的位置。 |
-| Shining from the Underground | 读出小节八度前缀和附点时值，听旋律如何从钟音转到低音乐句，再交给合成器。 |
-| Together | 对照主题、对旋律和独奏三条轨道，听辨尾声中重叠的两个主题（按播放顺序为第 89–104 小节）。再播放总谱，听加入的十六分音符贝斯和四条打击乐轨道。 |
 
 <RelatedLinks
   title="相关页面"

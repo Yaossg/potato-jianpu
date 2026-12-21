@@ -113,15 +113,50 @@ export function searchExamples(groups: ExampleGroup[], category: ExampleCategory
     counts.set(group.category, (counts.get(group.category) ?? 0) + group.pieces.length);
   }
   const total = (groups: ExampleGroup[]) => groups.reduce((sum, group) => sum + group.pieces.length, 0);
+  const nonTranscriptions = matches.filter(group => group.category !== "exampleTranscriptions");
   const filters = [
-    { category: "exampleAll" as const, count: total(matches) },
+    { category: "exampleAll" as const, count: total(nonTranscriptions) },
     ...Array.from(counts, ([category, count]) => ({ category, count })),
   ];
   const seriesFilters = matches.flatMap(group => group.series ? [{ series: group.series, count: group.pieces.length }] : []);
   const visible = matches.filter(group => group.pieces.length > 0
-    && (category === "exampleAll" || category === group.category)
+    && (category === "exampleAll" ? group.category !== "exampleTranscriptions" : category === group.category)
     && (category !== "exampleTranscriptions" || !series || series === group.series));
   return { filters, seriesFilters, visible, count: total(visible) };
+}
+
+export function exampleIdFromFilename(filename: string): string {
+  return filename.replace(/\.jpu$/i, "");
+}
+
+export function resolveExampleSource(
+  sources: Record<string, string>,
+  param: string | null | undefined,
+): { id: string; filename: string; source: string } | null {
+  const normalized = param?.trim().toLowerCase().replace(/\.jpu$/i, "") ?? "";
+  if (!normalized) return null;
+  for (const [path, source] of Object.entries(sources)) {
+    const filename = path.slice(path.lastIndexOf("/") + 1);
+    const id = exampleIdFromFilename(filename);
+    if (id.toLowerCase() === normalized) {
+      return { id, filename, source };
+    }
+  }
+  return null;
+}
+
+export function exampleParamFromSearch(search: string): string | null {
+  return new URLSearchParams(search).get("example");
+}
+
+export function buildExampleUrl(href: string, exampleId: string | null): string {
+  const url = new URL(href);
+  if (exampleId) {
+    url.searchParams.set("example", exampleId);
+  } else {
+    url.searchParams.delete("example");
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function exampleLabels({ title, subtitle, filename, version }: Example, language: Language) {

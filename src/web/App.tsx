@@ -18,6 +18,8 @@ import type { AudioLoadStatus } from "./soundfont.js";
 import { PreviewAudioPlayer } from "./audio.js";
 import { waitForNextFrame } from "./browser-utils.js";
 import { DEFAULT_PNG_SCALE, downloadBlob, downloadBytes, pngPixelDimensions, svgToPngBlob } from "./downloads.js";
+import { buildExampleUrl, exampleParamFromSearch, resolveExampleSource } from "./examples.js";
+import { exampleSources } from "./example-sources.js";
 import { ExamplesPanel } from "./ExamplesPanel.js";
 import { exportFilename, splitPageExportFilename } from "./export-filename.js";
 import { isLanguage, pageWidthModeLabels, translate } from "./i18n.js";
@@ -115,11 +117,24 @@ function initialLanguage(): Language {
   return storedLanguage() ?? systemLanguage();
 }
 
-function initialSource(): string {
+function initialSourceState(): { source: string; persistSource: boolean } {
   if (typeof window === "undefined") {
-    return "";
+    return { source: "", persistSource: true };
   }
-  return storedSource();
+  const matched = resolveExampleSource(exampleSources, exampleParamFromSearch(window.location.search));
+  if (matched) {
+    return { source: matched.source, persistSource: false };
+  }
+  return { source: storedSource(), persistSource: true };
+}
+
+function syncExampleUrl(exampleId: string | null) {
+  try {
+    const nextUrl = buildExampleUrl(window.location.href, exampleId);
+    window.history.replaceState(null, "", nextUrl);
+  } catch {
+    // URL syncing is optional.
+  }
 }
 
 function initialSourceWrap(): boolean {
@@ -166,7 +181,9 @@ function audioExportSummary(language: Language, noteCount: number, seconds: numb
 }
 
 export function App() {
-  const [source, setSource] = useState(() => initialSource());
+  const [initialState] = useState(() => initialSourceState());
+  const [source, setSource] = useState(initialState.source);
+  const [persistSource, setPersistSource] = useState(initialState.persistSource);
   const [sourceWrap, setSourceWrap] = useState(() => initialSourceWrap());
   const [editorFontSize, setEditorFontSize] = useState(() => initialEditorFontSize());
   const [showLineNumbers, setShowLineNumbers] = useState(() => storedBoolean(SHOW_LINE_NUMBERS_STORAGE_KEY, true));
@@ -205,7 +222,7 @@ export function App() {
   useEffect(() => () => videoAbortRef.current?.abort(), []);
   const [showSettings, setShowSettings] = useState(false);
   const [showExamples, setShowExamples] = useState(false);
-  const [pendingReplacementSource, setPendingReplacementSource] = useState<string | null>(null);
+  const [pendingReplacementSource, setPendingReplacementSource] = useState<{ source: string; exampleId: string | null } | null>(null);
   const [confirmClearSource, setConfirmClearSource] = useState(false);
   const [editorPanePercent, setEditorPanePercent] = useState(() => initialEditorPanePercent());
   const playerRef = useRef<PreviewAudioPlayer | null>(null);
@@ -291,12 +308,13 @@ export function App() {
   }, [language]);
 
   useEffect(() => {
+    if (!persistSource) return;
     try {
       window.localStorage.setItem(SOURCE_STORAGE_KEY, source);
     } catch {
       // Source persistence is optional.
     }
-  }, [source]);
+  }, [persistSource, source]);
 
   useEffect(() => {
     try {
@@ -663,30 +681,32 @@ export function App() {
     stopPlayback();
   }
 
-  function loadSource(nextSource: string) {
+  function loadSource(nextSource: string, exampleId: string | null = null) {
     stopPlayback();
     setShowExamples(false);
     setSource(nextSource);
+    setPersistSource(true);
     setPendingReplacementSource(null);
+    syncExampleUrl(exampleId);
   }
 
-  function requestSourceReplacement(nextSource: string) {
-    if (source.trim().length === 0) {
-      loadSource(nextSource);
+  function requestSourceReplacement(nextSource: string, exampleId: string | null = null) {
+    if (source.trim().length === 0 || (exampleId !== null && !persistSource)) {
+      loadSource(nextSource, exampleId);
       return;
     }
-    setPendingReplacementSource(nextSource);
+    setPendingReplacementSource({ source: nextSource, exampleId });
   }
 
-  function requestExampleSource(nextSource: string) {
-    requestSourceReplacement(nextSource);
+  function requestExampleSource(nextSource: string, exampleId: string) {
+    requestSourceReplacement(nextSource, exampleId);
   }
 
   async function openSourceFile(file: File) {
     try {
       const text = await file.text();
       setShowExamples(false);
-      requestSourceReplacement(text);
+      requestSourceReplacement(text, null);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "Failed to open score file.");
     }
@@ -700,11 +720,15 @@ export function App() {
   function updateSource(nextSource: string) {
     stopPlayback();
     setSource(nextSource);
+    setPersistSource(true);
+    syncExampleUrl(null);
   }
   function clearSource() {
     stopPlayback();
     setSource("");
+    setPersistSource(true);
     setConfirmClearSource(false);
+    syncExampleUrl(null);
     try {
       // Keep an empty value so the legacy draft cannot return after clearing.
       window.localStorage.setItem(SOURCE_STORAGE_KEY, "");
@@ -858,7 +882,7 @@ export function App() {
               <button type="button" onClick={() => setPendingReplacementSource(null)}>
                 {t("cancel")}
               </button>
-              <button type="button" className="danger-action" onClick={() => loadSource(pendingReplacementSource)}>
+              <button type="button" className="danger-action" onClick={() => loadSource(pendingReplacementSource.source, pendingReplacementSource.exampleId)}>
                 {t("overwriteScoreConfirm")}
               </button>
             </div>

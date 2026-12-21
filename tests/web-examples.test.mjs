@@ -17,6 +17,8 @@ vm.runInNewContext(await compileWebModule("i18n.ts"), { exports: i18n });
 const catalog = {};
 vm.runInNewContext(await compileWebModule("examples.ts"), {
   exports: catalog,
+  URL,
+  URLSearchParams,
   require(path) {
     if (path === "./i18n.js") return i18n;
     assert.equal(path, "../parser/index.js");
@@ -44,9 +46,13 @@ function allVersions(visible) {
 }
 
 test("every bundled score appears in exactly one category with its original source", () => {
-  const { visible, count } = catalog.searchExamples(groups, "exampleAll", "  ");
-  assert.equal(count, files.length - pairedTranscriptions.length);
-  const examples = allVersions(visible);
+  const all = catalog.searchExamples(groups, "exampleAll", "  ");
+  const transcriptions = catalog.searchExamples(groups, "exampleTranscriptions", "  ");
+  assert.ok(all.visible.every(group => group.category !== "exampleTranscriptions"));
+  assert.equal(all.count + transcriptions.count, files.length - pairedTranscriptions.length);
+  assert.equal(all.filters.find(filter => filter.category === "exampleAll").count, all.count);
+  assert.equal(all.filters.find(filter => filter.category === "exampleTranscriptions").count, transcriptions.count);
+  const examples = [...allVersions(all.visible), ...allVersions(transcriptions.visible)];
   assert.deepEqual(Array.from(examples, example => example.filename).sort(), [...files].sort());
   for (const example of examples) {
     assert.equal(example.source, sources[`../../examples/${example.filename}`]);
@@ -77,10 +83,15 @@ test("the repository index and the app list the same pieces and version links in
 });
 
 test("transcriptions are counted once per piece and ordered by series, opening, track and ending", () => {
-  const { visible, count, filters, seriesFilters } = catalog.searchExamples(groups, "exampleAll", "鸡排ZOPN");
+  const { visible, count, filters, seriesFilters } = catalog.searchExamples(groups, "exampleTranscriptions", "鸡排ZOPN");
   assert.equal(count, index.length);
   assert.equal(filters.find(filter => filter.category === "exampleTranscriptions").count, count);
   assert.ok(visible.every(group => group.category === "exampleTranscriptions"));
+  const allMatch = catalog.searchExamples(groups, "exampleAll", "鸡排ZOPN");
+  assert.equal(allMatch.count, 0);
+  assert.equal(allMatch.visible.length, 0);
+  assert.equal(allMatch.filters.find(filter => filter.category === "exampleAll").count, 0);
+  assert.equal(allMatch.filters.find(filter => filter.category === "exampleTranscriptions").count, index.length);
   const seriesCounts = new Map();
   for (const { code } of index) {
     const [series] = code.split("-");
@@ -100,8 +111,8 @@ test("transcriptions are counted once per piece and ordered by series, opening, 
 });
 
 test("series filters distinguish BSMC from BSMCF and preserve other result counts", () => {
-  const bsmc = catalog.searchExamples(groups, "exampleAll", "bsmc");
-  const bsmcf = catalog.searchExamples(groups, "exampleAll", "bsmcf 主旋律");
+  const bsmc = catalog.searchExamples(groups, "exampleTranscriptions", "bsmc");
+  const bsmcf = catalog.searchExamples(groups, "exampleTranscriptions", "bsmcf 主旋律");
   assert.equal(bsmc.count, index.filter(row => row.code.startsWith("BSMC-")).length);
   assert.equal(bsmcf.count, pairedTranscriptions.filter(row => row.code.startsWith("BSMCF-")).length);
   const { visible, count, filters, seriesFilters } = catalog.searchExamples(groups, "exampleTranscriptions", "Together", "BSMC");
@@ -151,7 +162,7 @@ test("paired pieces share a title and show only versions matching all search ter
       }
     }
   }
-  assert.equal(catalog.searchExamples(groups, "exampleAll", "together-main-melody.jpu 总谱").count, 0);
+  assert.equal(catalog.searchExamples(groups, "exampleTranscriptions", "together-main-melody.jpu 总谱").count, 0);
 });
 
 test("a natural key query excludes its sharp and flat variants", () => {
@@ -167,4 +178,29 @@ test("category counts show matches elsewhere even when the selected category is 
   assert.equal(filters.find(filter => filter.category === "exampleClassics").count, 1);
   const [group] = catalog.searchExamples(groups, "exampleClassics", "贝多芬").visible;
   assert.equal(group.pieces[0].versions[0].filename, "ode-to-joy.jpu");
+});
+
+test("example URL helpers resolve names with or without .jpu and preserve other params", () => {
+  assert.equal(catalog.exampleIdFromFilename("ode-to-joy.jpu"), "ode-to-joy");
+  assert.equal(catalog.exampleIdFromFilename("Ode-To-Joy.JPU"), "Ode-To-Joy");
+
+  const resolved = catalog.resolveExampleSource(sources, "  ODE-TO-JOY.jpu  ");
+  assert.equal(resolved?.id, "ode-to-joy");
+  assert.equal(resolved?.filename, "ode-to-joy.jpu");
+  assert.equal(resolved?.source, sources["../../examples/ode-to-joy.jpu"]);
+  assert.equal(catalog.resolveExampleSource(sources, "ancient-wilds-full-score")?.filename, "ancient-wilds-full-score.jpu");
+  assert.equal(catalog.resolveExampleSource(sources, "does-not-exist"), null);
+  assert.equal(catalog.resolveExampleSource(sources, "   "), null);
+
+  assert.equal(catalog.exampleParamFromSearch("?foo=1&example=twinkle"), "twinkle");
+  assert.equal(catalog.exampleParamFromSearch("?foo=1"), null);
+
+  assert.equal(
+    catalog.buildExampleUrl("https://example.com/?lang=zh#top", "twinkle"),
+    "/?lang=zh&example=twinkle#top",
+  );
+  assert.equal(
+    catalog.buildExampleUrl("https://example.com/?example=twinkle&lang=zh#top", null),
+    "/?lang=zh#top",
+  );
 });

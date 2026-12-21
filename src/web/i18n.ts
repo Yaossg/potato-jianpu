@@ -43,6 +43,7 @@ export type TranslationKey =
   | "exampleSearch"
   | "exampleCategory"
   | "exampleAll"
+  | "exampleAllSeries"
   | "exampleBasics"
   | "exampleClassics"
   | "exampleSongs"
@@ -169,7 +170,8 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     examples: "Examples",
     exampleSearch: "Search by title, code, credit or version",
     exampleCategory: "Example category",
-    exampleAll: "All",
+    exampleAll: "All (except transcriptions)",
+    exampleAllSeries: "All",
     exampleBasics: "Basics",
     exampleClassics: "Classic melodies",
     exampleSongs: "Song collection",
@@ -295,7 +297,8 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     examples: "示例",
     exampleSearch: "搜索曲名、编号、作者或版本",
     exampleCategory: "示例分类",
-    exampleAll: "全部",
+    exampleAll: "全部（除扒谱）",
+    exampleAllSeries: "全部",
     exampleBasics: "基础练习",
     exampleClassics: "经典旋律",
     exampleSongs: "歌曲选编",

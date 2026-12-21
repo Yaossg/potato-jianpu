@@ -25,30 +25,18 @@ async function runPnpmScript(script) {
   await execFileAsync("pnpm", ["run", script], { cwd: repoDir });
 }
 
-async function checkTranscriptionDownloads() {
-  const examples = new URL("../examples/", import.meta.url);
-  const files = (await readdir(examples)).filter(name => /-(main-melody|full-score)\.jpu$/.test(name)).sort();
-  assert.ok(files.length > 0);
+async function checkDocsOmitTranscriptions() {
   for (const locale of ["", "zh/"]) {
     const page = `docs/${locale}guide/examples/index.html`;
     const html = await readFile(new URL(`../dist-web/${page}`, import.meta.url), "utf8");
-    const downloads = [];
-    for (const [tag] of html.matchAll(/<a\s[^>]*>/g)) {
-      const filename = tag.match(/\sdownload="([^"]+\.jpu)"/)?.[1];
-      if (!filename) continue;
-      downloads.push(filename);
-      const href = tag.match(/\shref="(\/docs\/[^"]+\.jpu)"/)?.[1];
-      assert.ok(href, `${page} has no local link for ${filename}`);
-      const asset = await readFile(new URL(`../dist-web${href}`, import.meta.url));
-      assert.deepEqual(asset, await readFile(new URL(filename, examples)), `${page} links to the wrong file for ${filename}`);
-    }
-    assert.deepEqual(downloads.sort(), files, page);
+    assert.doesNotMatch(html, /burning-field-full-score\.jpu/, page);
+    assert.doesNotMatch(html, /TranscriptionTable|transcription-table|transcriptions/i, page);
   }
 }
 
 test("frontend production build emits the expected app shell", async () => {
   await runPnpmScript("web:build");
-  await checkTranscriptionDownloads();
+  await checkDocsOmitTranscriptions();
 
   const assets = await readdir(new URL("../dist-web/assets/", import.meta.url));
   assert.ok(assets.some((name) => name.startsWith("GeneralUser-GS-") && name.endsWith(".sf2")));
@@ -78,6 +66,13 @@ test("frontend production build emits the expected app shell", async () => {
   const docsRepeats = await readFile(new URL("../dist-web/docs/syntax/repeats/index.html", import.meta.url), "utf8");
   const docsRhythm = await readFile(new URL("../dist-web/docs/syntax/rhythm/index.html", import.meta.url), "utf8");
   const appSource = await readFile(new URL("../src/web/App.tsx", import.meta.url), "utf8");
+  const examplesPanelSource = await readFile(new URL("../src/web/ExamplesPanel.tsx", import.meta.url), "utf8");
+  assert.match(appSource, /resolveExampleSource/);
+  assert.match(appSource, /buildExampleUrl/);
+  assert.doesNotMatch(examplesPanelSource, /transcription-disclosure/);
+  const i18nSource = await readFile(new URL("../src/web/i18n.ts", import.meta.url), "utf8");
+  assert.match(i18nSource, /All \(except transcriptions\)/);
+  assert.match(i18nSource, /全部（除扒谱）/);
   const settingsPanelSource = await readFile(new URL("../src/web/SettingsPanel.tsx", import.meta.url), "utf8");
   const sourceEditorSource = await readFile(new URL("../src/web/SourceEditor.tsx", import.meta.url), "utf8");
   const audioSource = await readFile(new URL("../src/web/audio.ts", import.meta.url), "utf8");

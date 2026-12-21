@@ -1,21 +1,20 @@
 import { useState } from "react";
-import { createExampleGroups, exampleLabels, searchExamples, type Example, type ExampleCategory } from "./examples.js";
+import { createExampleGroups, exampleIdFromFilename, exampleLabels, searchExamples, type Example, type ExampleCategory } from "./examples.js";
+import { exampleSources } from "./example-sources.js";
 import type { Language, TranslationKey } from "./i18n.js";
 
 interface ExamplesPanelProps {
   language: Language;
   t: (key: TranslationKey, values?: Record<string, string | number>) => string;
   onClose: () => void;
-  onSelectExample: (source: string) => void;
+  onSelectExample: (source: string, exampleId: string) => void;
 }
-
-const sources = import.meta.glob<string>("../../examples/*.jpu", { eager: true, query: "?raw", import: "default" });
 
 // Parse the bundled scores only on the first visit to the examples panel.
 let catalog: ReturnType<typeof createExampleGroups> | undefined;
 
 function getCatalog() {
-  return catalog ??= createExampleGroups(sources);
+  return catalog ??= createExampleGroups(exampleSources);
 }
 
 export function ExamplesPanel({ language, t, onClose, onSelectExample }: ExamplesPanelProps) {
@@ -42,10 +41,29 @@ export function ExamplesPanel({ language, t, onClose, onSelectExample }: Example
         type="button"
         title={example.filename}
         aria-label={accessibleName}
-        onClick={() => onSelectExample(example.source)}
+        onClick={() => onSelectExample(example.source, exampleIdFromFilename(example.filename))}
       >
         {text}
       </button>
+    );
+  }
+
+  function renderGroup(group: (typeof visible)[number]) {
+    return (
+      <section key={group.series ?? group.category}>
+        <h3>{group.series ?? t(group.category)}</h3>
+        <div className={group.series ? "transcription-grid" : "examples-grid"}>
+          {group.pieces.map(({ id, versions }) => group.series ? (
+            <div key={id} className="transcription">
+              <div className="transcription-title">
+                <span>{versions[0].subtitle}</span>
+                {versions[0].title}
+              </div>
+              <div className="transcription-versions">{versions.map(renderButton)}</div>
+            </div>
+          ) : renderButton(versions[0]))}
+        </div>
+      </section>
     );
   }
 
@@ -77,7 +95,7 @@ export function ExamplesPanel({ language, t, onClose, onSelectExample }: Example
       {category === "exampleTranscriptions" && (
         <div className="example-filters series-filters" role="group" aria-label={t("exampleSeries")}>
           <strong>{t("exampleSeries")}</strong>
-          <button type="button" aria-pressed={!series} onClick={() => setSeries("")}>{t("exampleAll")}</button>
+          <button type="button" aria-pressed={!series} onClick={() => setSeries("")}>{t("exampleAllSeries")}</button>
           {seriesFilters.map(filter => (
             <button
               key={filter.series}
@@ -91,25 +109,7 @@ export function ExamplesPanel({ language, t, onClose, onSelectExample }: Example
         </div>
       )}
       <div className="example-results" key={category + series + query}>
-        {visible.map(group => (
-          <section key={group.series ?? group.category}>
-            <h3>
-              {group.series && category === "exampleAll" ? `${t(group.category)} · ` : ""}
-              {group.series ?? t(group.category)}
-            </h3>
-            <div className={group.series ? "transcription-grid" : "examples-grid"}>
-              {group.pieces.map(({ id, versions }) => group.series ? (
-                <div key={id} className="transcription">
-                  <div className="transcription-title">
-                    <span>{versions[0].subtitle}</span>
-                    {versions[0].title}
-                  </div>
-                  <div className="transcription-versions">{versions.map(renderButton)}</div>
-                </div>
-              ) : renderButton(versions[0]))}
-            </div>
-          </section>
-        ))}
+        {visible.map(renderGroup)}
         {count === 0 && (
           <div className="example-empty">
             {t("exampleEmpty")}

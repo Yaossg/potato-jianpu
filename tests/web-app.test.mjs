@@ -64,6 +64,7 @@ function app(score = "1 2 3 4", preferences = {}) {
   const videoOptions = [];
   const alerts = [];
   const storage = new Map(Object.entries({ "potato-jianpu-source": score, ...preferences }));
+  storage.delete("__location");
   const localStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
   const storageExports = {};
   vm.runInNewContext(storageCode, { exports: storageExports, window: { localStorage } });
@@ -103,6 +104,20 @@ function app(score = "1 2 3 4", preferences = {}) {
       svgToPngBlob: async svg => svg,
     },
     "./export-filename.js": { exportFilename: () => "score", splitPageExportFilename: () => "page" },
+    "./example-sources.js": { exampleSources: { "../../examples/twinkle.jpu": "1 1 5 5" } },
+    "./examples.js": {
+      exampleParamFromSearch: search => new URLSearchParams(search).get("example"),
+      resolveExampleSource: (sources, param) => {
+        const key = Object.keys(sources).find(path => path.endsWith(`/${param}.jpu`));
+        return key ? { id: param, filename: `${param}.jpu`, source: sources[key] } : null;
+      },
+      buildExampleUrl: (href, id) => {
+        const url = new URL(href);
+        if (id) url.searchParams.set("example", id);
+        else url.searchParams.delete("example");
+        return `${url.pathname}${url.search}${url.hash}`;
+      },
+    },
     "./i18n.js": { isLanguage: v => v === "en", translate: (_lang, key) => key, pageWidthModeLabels: {} },
     "./theme.js": { initialTheme: () => "light", themeColors: () => ({ scoreColor: "#000000", pageBackground: "#ffffff" }) },
     "./svg-fonts.js": { embedSvgDownloadFonts: async svg => svg },
@@ -124,9 +139,15 @@ function app(score = "1 2 3 4", preferences = {}) {
     imports[`./${name}.js`] = { [name]: name };
   }
   imports["./PreviewPanel.js"].PreviewHighlights = previewModule.PreviewHighlights;
+  const urls = [];
   vm.runInNewContext(outputText, {
     exports, AbortController, navigator: { language: "en" },
-    window: { localStorage, alert: text => alerts.push(text) },
+    window: {
+      localStorage,
+      location: { search: "", href: "https://example.com/", ...(preferences.__location ?? {}) },
+      history: { replaceState: (_s, _t, url) => urls.push(url) },
+      alert: text => alerts.push(text),
+    },
     require(path) { assert.ok(path in imports, `unexpected import ${path}`); return imports[path]; },
   });
   function render() { cursor = 0; tree = exports.App(); }
@@ -146,7 +167,7 @@ function app(score = "1 2 3 4", preferences = {}) {
       render();
       assert.deepEqual(alerts, []);
     },
-    downloads, audioOptions, videoOptions, storage, playback,
+    downloads, audioOptions, videoOptions, storage, playback, urls,
   };
 }
 

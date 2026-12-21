@@ -5,18 +5,17 @@ docId: guide-examples
 sectionIds:
   - using-examples
   - example-catalog
-  - transcriptions
-  - study-exercises
 ---
 
 import RelatedLinks from '../../../components/RelatedLinks.astro';
-import TranscriptionTable from '../../../components/TranscriptionTable.astro';
 
 The browser app's Examples menu loads the same `.jpu` files that are included in the repository's `examples/` directory. Load one into the editor, make a copy with Save if you want to preserve it, then edit the source and use diagnostics and preview to explore the notation.
 
 ## Using Examples
 
 Choose a category in **Examples** or combine search terms with spaces. For example, search for `李健 4/4` to find Lake Baikal or `1=F` for scores in that key. Select **All** to search across categories. The browser app asks before replacing an existing draft.
+
+You can also link directly to a bundled score with `?example=<name>` (with or without `.jpu`), for example `?example=ode-to-joy`. Opening a link shows the score without overwriting your saved draft until you edit it.
 
 ## Example Catalog
 
@@ -43,26 +42,6 @@ Choose a category in **Examples** or combine search terms with spaces. For examp
 | Works by Codex | `sunny-skips.jpu` | Flute and guitar parts with dotted rhythms in `2/4`. |
 | Works by Codex | `epic-begin.jpu` | Horn and strings with a steady backbeat. |
 | Works by Codex | `epic-end.jpu` | Oboe and harp with a half-time drum pattern. |
-
-## Transcriptions
-
-Choose **Main melody** or **Full score** below to download the corresponding `.jpu` file. Some pieces have only a full score. To open a version in the browser editor, choose **Examples** → **Transcriptions**, then filter by series or search by code, such as `BSMCF-13` for *Together*.
-
-Within each series, opening themes (`OP`) come first, followed by numbered pieces and ending themes (`ED`).
-
-<TranscriptionTable />
-
-### Listening Exercises
-
-| Piece | What to try |
-| --- | --- |
-| Burning Field | Find the pickup, ties and octave marks in the melody. Listen for the bass and drum intro and count how long the lead holds its final note. |
-| Aqua Velvet | Tap the dotted rhythm and follow the ties across barlines. Listen for piano and strings over synth bass and percussion. |
-| Ancient Wilds | Follow the three overlapping lines in the main melody score, then listen for the piano chords, strings and drums added in the full score. |
-| Blocky Heroes | Find the naturals and repeated sixteenth notes. After the bass intro, listen for the high guitar answering the synth. |
-| Mask | Follow the sixteenth-note patterns across registers. Find where the piano takes over while the electric guitar holds a note. |
-| Shining from the Underground | Read the measure octave prefixes and dotted durations as the melody moves from bells to a bass riff and then to synth. |
-| Together | Follow the theme, countermelody and solo on separate tracks. Listen for the two themes together in the coda (bars 89–104 of playback). In the full score, listen for the sixteenth-note bass and four percussion tracks. |
 
 <RelatedLinks
   links={[
