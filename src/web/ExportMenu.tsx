@@ -171,6 +171,20 @@ export function ExportMenu({
             </select>
           </label>
           <label className="select-control">
+            {t("videoFrameRateMode")}
+            <select
+              value={videoSettings.frameRateMode}
+              aria-describedby="video-frame-rate-hint"
+              onChange={(event) => setVideoSettings({ ...videoSettings, frameRateMode: event.target.value as VideoSettings["frameRateMode"] })}
+            >
+              <option value="constant">{t("videoFrameRateConstant")}</option>
+              <option value="variable">{t("videoFrameRateVariable")}</option>
+            </select>
+          </label>
+          <p className="settings-note" id="video-frame-rate-hint">
+            {t(videoSettings.frameRateMode === "constant" ? "videoConstantHint" : "videoVariableHint")}
+          </p>
+          <label className="select-control">
             {t("videoQuality")}
             <select value={videoSettings.quality} onChange={(event) => setVideoSettings({ ...videoSettings, quality: event.target.value as VideoSettings["quality"] })}>
               {(Object.keys(VIDEO_BITRATES) as VideoSettings["quality"][]).map((quality) => (

@@ -280,6 +280,10 @@ button:disabled {
   justify-content: space-between;
 }
 
+.video-export-dialog .select-control select {
+  width: min(200px, 62%);
+}
+
 .number-control {
   display: inline-flex;
   align-items: center;

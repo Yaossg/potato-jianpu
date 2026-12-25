@@ -367,7 +367,7 @@ custom pixel dimensions, and a mode that uses the resolved page width and the
 height of one page when pagination is enabled, a 1×/2×/3× output scale,
 24/30/60 fps, 2/4/8 Mbps video bitrate targets, Auto/MP4/WebM, and an active-note
 highlight toggle. It defaults to 1280 × 720 at 2× (2560 × 1440 output),
-30 fps and 4 Mbps, Auto format,
+constant 30 fps and 4 Mbps, Auto format,
 and highlighting enabled. The video shows the score area with synthesized
 48 kHz stereo audio. It snapshots the video settings, valid document, page layout, colors,
 Program, master volume, and initial-rest preference when export starts. Later
@@ -389,9 +389,13 @@ same expanded arrangement as audio, retaining sustained voices until their
 compiled events end. No editor, toolbar, or screen capture is included.
 
 The selected frame rate sets the time grid for highlight and viewport changes.
-Video uses variable frame durations, holding an unchanged image for up to two
-seconds per encoded sample. The final sample ends at the PCM duration. The
-average encoded frame rate reported by players can therefore be lower.
+Both modes reuse the canvas when the image is unchanged. Constant frame rate
+(CFR, the default) sets the track frame rate and submits one frame per interval.
+The final frame spans a full interval, so the video can extend less than one
+frame beyond the PCM duration. Variable frame rate (VFR) holds an unchanged
+image for up to two seconds per encoded sample and ends at the PCM duration.
+Its low average frame rate can cause platforms that resample at that rate to
+skip brief highlights. Both modes preserve the original audio sample count.
 
 Mediabunny uses WebCodecs to encode frames with explicit timestamps and mux
 them with PCM from the existing SoundFont renderer. Both encoders are checked

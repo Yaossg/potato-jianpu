@@ -14,6 +14,11 @@ export type TranslationKey =
   | "videoSizeEven"
   | "videoSizeAuto"
   | "videoFrameRate"
+  | "videoFrameRateMode"
+  | "videoFrameRateConstant"
+  | "videoFrameRateVariable"
+  | "videoConstantHint"
+  | "videoVariableHint"
   | "videoQuality"
   | "videoQualityCompact"
   | "videoQualityStandard"
@@ -142,6 +147,11 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     videoSizeEven: "MP4 requires even output dimensions. Try 2× scale, even dimensions, or another format.",
     videoSizeAuto: "Auto will try WebM because an output dimension is odd.",
     videoFrameRate: "Frame rate",
+    videoFrameRateMode: "Frame rate mode",
+    videoFrameRateConstant: "Constant (CFR)",
+    videoFrameRateVariable: "Variable (VFR)",
+    videoConstantHint: "Recommended for uploads and editing.",
+    videoVariableHint: "Faster export. Some platforms may skip brief highlights when re-encoding.",
     videoQuality: "Video quality",
     videoQualityCompact: "Smaller file",
     videoQualityStandard: "Standard",
@@ -269,6 +279,11 @@ const translations: { en: Record<TranslationKey, string>; zh: Record<Translation
     videoSizeEven: "MP4 要求输出宽高均为偶数。可选用 2× 倍率、偶数尺寸或其他格式。",
     videoSizeAuto: "输出宽高有一边为奇数，自动模式会尝试 WebM。",
     videoFrameRate: "帧率",
+    videoFrameRateMode: "帧率模式",
+    videoFrameRateConstant: "固定帧率 (CFR)",
+    videoFrameRateVariable: "可变帧率 (VFR)",
+    videoConstantHint: "推荐用于视频投稿和后期剪辑。",
+    videoVariableHint: "导出更快，部分平台转码时可能跳过短音符的高亮。",
     videoQuality: "视频画质",
     videoQualityCompact: "较小文件",
     videoQualityStandard: "标准",

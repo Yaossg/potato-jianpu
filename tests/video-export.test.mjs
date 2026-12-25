@@ -110,7 +110,7 @@ async function harness({
           state.canvas = { width, height, codec, bitrate: quality.bitrate };
         }
         async add(time, duration) {
-          state.video.push({ time, duration });
+          state.video.push({ time, duration, draw: state.draws.length });
           if (state.video.length === cancelAtFrame) controller.abort();
         }
         close() {}
@@ -156,13 +156,16 @@ test("video chooses MP4 only when both encoders work, otherwise falls back to We
     const result = await run();
     assert.equal(result.extension, expected);
     assert.equal(result.blob.type, `video/${expected}`);
-    assert.equal(state.video.length, 2);
-    assert.equal(state.video[0].duration, 0.5);
-    assert.equal(state.video[1].time, 0.5);
-    assert.equal(state.video[0].time, 0);
+    assert.equal(DEFAULT_VIDEO_SETTINGS.frameRateMode, "constant");
+    assert.equal(state.frameRate, 30);
+    assert.equal(state.video.length, 16, "a partial final frame gets a full interval");
+    for (const [i, frame] of state.video.entries()) {
+      assert.equal(frame.time, i / 30);
+      assert.equal(frame.duration, 1 / 30);
+      assert.equal(frame.draw, i < 15 ? 1 : 2);
+    }
     assert.equal(state.audio[0].timestamp, 0);
-    const last = state.video.at(-1);
-    assert.ok(Math.abs(last.time + last.duration - 24001 / 48000) < 1e-9);
+    assert.equal(state.audio.at(-1).timestamp, 0.5);
     assert.equal(state.audio.reduce((sum, sample) => sum + sample.data.length / 2, 0), 24001);
     assert.equal(state.disposed, state.audio.length);
     assert.equal(state.output.state, "finalized");
@@ -180,7 +183,7 @@ test("video chooses MP4 only when both encoders work, otherwise falls back to We
 test("video applies the chosen dimensions, frame rate, bitrate, format, and highlighting", async () => {
   const { run, state } = await harness({ supported: ["avc", "aac", "vp9", "opus"] });
   const dimensions = { width: 1000, height: 1778 };
-  const result = await run({ size: dimensions, frameRate: 60, quality: "videoQualityHigh", format: "mp4", highlight: false });
+  const result = await run({ size: dimensions, frameRate: 60, frameRateMode: "variable", quality: "videoQualityHigh", format: "mp4", highlight: false });
   assert.equal(result.extension, "mp4");
   const bitrate = 8_000_000;
   assert.deepEqual(state.probes, [{ codec: "avc", ...dimensions, frameRate: 60, bitrate }]);
@@ -193,21 +196,34 @@ test("video applies the chosen dimensions, frame rate, bitrate, format, and high
   assert.equal(state.highlights, 0);
 });
 
-test("variable frame durations preserve the selected timing grid and clear the release tail", async () => {
+test("both frame rate modes switch highlights on the same grid and clear the release tail", async () => {
   for (const frameRate of [24, 30, 60]) {
-    const { run, state } = await harness({ source: "tempo: 112\n===\n1 2", frames: 48000 * 3 });
-    await run({ ...DEFAULT_VIDEO_SETTINGS, frameRate });
+    const options = { source: "tempo: 112\n===\n1 2", frames: 48000 * 3 };
+    const { run, state } = await harness(options);
+    await run({ ...DEFAULT_VIDEO_SETTINGS, frameRate, frameRateMode: "variable" });
+    assert.equal(state.frameRate, undefined);
     const grid = beat => Math.ceil(beat * 60 / 112 * frameRate) / frameRate;
     assert.deepEqual(state.video.map(frame => frame.time), [0, grid(1), grid(2)]);
     assert.equal(state.video.at(-1).duration, 3 - grid(2));
     assert.equal(state.draws.at(-1)[1][0], state.draws[1][1][0]);
     assert.equal(state.draws.at(-1)[2][0], state.draws[0][2][0]);
+
+    const fixed = await harness(options);
+    await fixed.run({ ...DEFAULT_VIDEO_SETTINGS, frameRate });
+    assert.equal(fixed.state.frameRate, frameRate);
+    assert.equal(fixed.state.video.length, 3 * frameRate);
+    assert.deepEqual(fixed.state.draws, state.draws);
+    for (const [i, frame] of fixed.state.video.entries()) {
+      assert.equal(frame.time, i / frameRate);
+      assert.equal(frame.duration, 1 / frameRate);
+      assert.equal(frame.draw, state.video.findLast(sample => sample.time <= frame.time).draw);
+    }
   }
 });
 
 test("unhighlighted video still follows notes and limits long holds without losing audio", async () => {
   const { run, state } = await harness({ frames: 5 * 48000, source: "1\n2", noteTops: [100, 900] });
-  await run({ ...DEFAULT_VIDEO_SETTINGS, highlight: false });
+  await run({ ...DEFAULT_VIDEO_SETTINGS, frameRateMode: "variable", highlight: false });
   assert.deepEqual(state.video.map(frame => frame.time), [0, 0.5, 2.5, 4.5]);
   assert.equal(state.draws.length, 2);
   assert.ok(state.draws[1][0][5] < 0);

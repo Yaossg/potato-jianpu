@@ -105,7 +105,10 @@ Choose **Video (Experimental)** in the export menu, adjust the settings, then se
 
 The video uses the current score layout and colors. Unless you hide the header, the opening view shows it together with the first lines played. The view follows whole lines through repeat jumps and zooms out as needed to fit simultaneous voices. Taller markings later in a line leave the framing unchanged.
 
-The selected frame rate controls when highlights and scrolling can change. To speed up export, the video uses a variable frame rate and holds still images longer. A player may report a lower average frame rate. The playback speed stays the same.
+The selected frame rate controls when highlights and scrolling can change. Choose a **Frame rate mode** for your destination.
+
+- **Constant (CFR)** is the default. It writes frames at regular intervals even when the score is still. Use it for uploads and editing.
+- **Variable (VFR)** holds still images longer to speed up export. Some platforms convert video at its average frame rate, which can cause brief highlights to disappear.
 
 Video uses the current Program, master volume, and initial-rest preference, with 48 kHz stereo audio and a two-second release tail. It exports the full piece from the start. Split pages and PNG scale do not affect video. Changes to the score or settings after export starts do not change that export.
 

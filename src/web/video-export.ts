@@ -187,6 +187,7 @@ export async function exportBrowserVideo(score: ScoreDocument, options: VideoExp
   const { signal, onProgress, settings } = options;
   const { width, height } = settings.size;
   const { frameRate } = settings;
+  const variable = settings.frameRateMode === "variable";
   const quality = new Quality({ bitrate: VIDEO_BITRATES[settings.quality] });
   signal.throwIfAborted();
   onProgress("preparing", 0);
@@ -211,7 +212,7 @@ export async function exportBrowserVideo(score: ScoreDocument, options: VideoExp
   });
   const videoSource = new CanvasSource(canvas, { codec: format.video, quality });
   const audioSource = new AudioSampleSource({ codec: format.audio, quality: AUDIO_QUALITY });
-  output.addVideoTrack(videoSource);
+  output.addVideoTrack(videoSource, variable ? undefined : { frameRate });
   output.addAudioTrack(audioSource);
   const cancel = () => { void output.cancel().catch(() => {}); };
   signal.addEventListener("abort", cancel, { once: true });
@@ -219,20 +220,20 @@ export async function exportBrowserVideo(score: ScoreDocument, options: VideoExp
     signal.throwIfAborted();
     await output.start();
     const duration = audio.frames / audio.sampleRate;
-    const frameCount = Math.ceil(duration * frameRate);
+    const frameCount = Math.ceil(audio.frames * frameRate / audio.sampleRate);
     let audioCursor = 0;
     let yieldedAt = performance.now();
-    // Sample on the requested frame grid, but hold unchanged frames for up to
-    // two seconds to keep seeking responsive and audio chunks bounded.
+    // Both modes reuse the canvas. Only VFR merges identical frames, for up to two seconds.
     let startFrame = 0;
     paint(activeAt(0))!(context);
     for (let frame = 1; frame <= frameCount; frame++) {
       signal.throwIfAborted();
       const end = Math.min(frame / frameRate, duration);
       const drawNext = frame < frameCount ? paint(activeAt(end)) : undefined;
-      if (!drawNext && frame < frameCount && frame - startFrame < frameRate * 2) continue;
+      if (variable && !drawNext && frame < frameCount && frame - startFrame < frameRate * 2) continue;
       const timestamp = startFrame / frameRate;
-      await videoSource.add(timestamp, end - timestamp);
+      // CFR keeps the last frame whole even when the audio ends between frames.
+      await videoSource.add(timestamp, variable ? end - timestamp : 1 / frameRate);
       signal.throwIfAborted();
       // Interleave audio and video so the muxer need not buffer a whole track.
       const audioEnd = Math.min(audio.frames, Math.round(end * audio.sampleRate));

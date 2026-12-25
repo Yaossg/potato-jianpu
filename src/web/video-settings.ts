@@ -25,6 +25,7 @@ export const VIDEO_BITRATES = {
 export interface VideoSettings {
   size: VideoDimensions;
   frameRate: (typeof VIDEO_FRAME_RATES)[number];
+  frameRateMode: "constant" | "variable";
   quality: keyof typeof VIDEO_BITRATES;
   format: "auto" | "mp4" | "webm";
   highlight: boolean;
@@ -33,6 +34,7 @@ export interface VideoSettings {
 export const DEFAULT_VIDEO_SETTINGS: VideoSettings = {
   size: VIDEO_SIZES[DEFAULT_VIDEO_SIZE],
   frameRate: 30,
+  frameRateMode: "constant",
   quality: "videoQualityStandard",
   format: "auto",
   highlight: true,

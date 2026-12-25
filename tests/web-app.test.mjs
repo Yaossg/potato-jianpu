@@ -201,7 +201,7 @@ test("fresh browser preferences use defaults and preserve a saved fractional spl
 test("playback video receives the current score, page settings, and sound settings", async () => {
   const ui = app('title: "Video demo"\npaginate: true\n===\n1 2 3 4');
   await ui.event("SettingsPanel", "onVolumeChange", 150);
-  const settings = { size: { width: 1000, height: 1778 }, frameRate: 24, quality: "videoQualityCompact", format: "mp4", highlight: false };
+  const settings = { size: { width: 1000, height: 1778 }, frameRate: 24, frameRateMode: "variable", quality: "videoQualityCompact", format: "mp4", highlight: false };
   await ui.event("Toolbar", "onExportVideo", settings);
   assert.equal(ui.videoOptions.length, 1);
   const options = ui.videoOptions[0];
@@ -245,7 +245,7 @@ test("video can inherit the resolved page width and the height of one paginated 
   assert.equal(app("paginate: true\n===\n1 2 3 4").props("Toolbar").videoPageSize.height, 1400);
 });
 
-test("video export scales presets, custom dimensions, and inherited page dimensions before validating MP4", async () => {
+test("the video dialog submits the frame rate mode and validates scaled dimensions for MP4", async () => {
   const modules = {};
   const values = [];
   let cursor = 0;
@@ -271,14 +271,14 @@ test("video export scales presets, custom dimensions, and inherited page dimensi
     imports[`./${name.replace(/\.tsx?$/, ".js")}`] = exports;
     Object.assign(modules, exports);
   }
-  const sizes = [];
+  const submitted = [];
   function render() {
     cursor = 0;
     return modules.ExportMenu({
       canExportScore: true, canExportImage: true, exportingAudio: null, exportingVideo: false,
       videoPageSize: { width: 1001, height: 1401 },
       t: key => key,
-      onExportVideo: ({ size }) => sizes.push({ ...size }),
+      onExportVideo: ({ size, frameRate, frameRateMode }) => submitted.push({ ...size, frameRate, frameRateMode }),
     });
   }
   function change(label, value) {
@@ -289,21 +289,24 @@ test("video export scales presets, custom dimensions, and inherited page dimensi
     findElement("form", render()).props.onSubmit({ preventDefault() {} });
   }
   submit();
+  change("videoFrameRateMode", "variable");
+  change("videoFrameRate", "60");
   change("videoSize", "custom");
   change("videoWidth", "1000");
   change("videoHeight", "1400");
   change("videoScale", "3");
   submit();
+  change("videoFrameRateMode", "constant");
   change("videoSize", "page");
   change("videoFormat", "mp4");
   change("videoScale", "1");
   submit();
   change("videoScale", "2");
   submit();
-  assert.deepEqual(sizes, [
-    { width: 2560, height: 1440 },
-    { width: 3000, height: 4200 },
-    { width: 2002, height: 2802 },
+  assert.deepEqual(submitted, [
+    { width: 2560, height: 1440, frameRate: 30, frameRateMode: "constant" },
+    { width: 3000, height: 4200, frameRate: 60, frameRateMode: "variable" },
+    { width: 2002, height: 2802, frameRate: 60, frameRateMode: "constant" },
   ]);
 });
 
